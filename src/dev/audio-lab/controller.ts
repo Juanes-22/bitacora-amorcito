@@ -1,15 +1,16 @@
-import type { MusicPlayer } from "../../audio/MusicPlayer";
+import type { MusicOptions, MusicPlayer } from "../../audio/MusicPlayer";
 import type { SfxService } from "../../audio/SfxService";
 import type { SfxDiagnostics, VoiceRef } from "../../audio/sfxTypes";
 import type { ControlReasons } from "../../app/controlReasons";
 import type { AssetRegistry } from "../../config/assetRegistry";
 import type { SfxEventId } from "../../config/sounds";
-import type { BitacoraConfig, MapSound, OneShotPreset, Point, SfxConfig } from "../../config/types";
+import type { BitacoraConfig, MapSound, MusicCredit, OneShotPreset, Point, SfxConfig } from "../../config/types";
 import {
-  assetKeysOf, buildPackage, buildSaveRequest, clampPreset, clampSound, draftsFromPackage, emptyDrafts, formatOf, hasDrafts, isLocalAssetId, localAssetId,
-  localKeyOf, newSound, parsePackage, readingAt, sameValue, sfxWith, soundKey, splitSoundKey, zoneSoundsWith, base64ToBytes, type Drafts, type LocalFile, type SaveScope, type Selection,
+  assetKeysOf, buildPackage, buildSaveRequest, clampMusic, clampPreset, clampSound, draftsFromPackage, emptyDrafts, formatOf, hasDrafts, isLocalAssetId, isMusicFile, localAssetId,
+  localKeyOf, musicWith, newSound, parsePackage, readingAt, sameValue, sfxWith, soundKey, splitSoundKey, zoneSoundsWith, base64ToBytes, type Drafts, type LocalFile, type SaveScope, type Selection,
 } from "./draft";
-import { AUDIO_LAB_HEADER, AUDIO_LAB_LIMITS, AUDIO_LAB_ROUTE, type FileVersions, type SaveRequest, type SaveResult } from "./protocol";
+import { MusicSession, NO_MUSIC, type MusicConfig, type MusicSnapshot } from "./music";
+import { AUDIO_LAB_HEADER, AUDIO_LAB_LIMITS, AUDIO_LAB_ROUTE, type FileVersions, type MusicDraft, type SaveRequest, type SaveResult } from "./protocol";
 
 /**
  * El laboratorio de sonidos (SPEC 6.5), sin React: el estado que muestra el panel y todo lo que hace con el servicio de efectos. Solo
@@ -60,6 +61,8 @@ export interface LabState {
   /** Aplicar la distancia al oyente a las pruebas (apagado: se oye al volumen del emisor, sin atenuar). */
   spatialTest: boolean;
   diagnostics: SfxDiagnostics;
+  /** La prueba de la música (el reproductor propio del laboratorio). */
+  music: MusicSnapshot;
   server: ServerStatus;
   save: SaveStatus;
   /** Última frase de estado (se anuncia con `aria-live`). */
@@ -91,6 +94,10 @@ export interface LabDeps {
   fetcher?: typeof fetch;
   now?: () => number;
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
+  /** Para pruebas: cómo se crea el reproductor de prueba de la música. */
+  musicCreate?: (options: MusicOptions) => MusicPlayer;
+  /** Para pruebas: direcciones temporales de los archivos de música locales y su duración. */
+  blobs?: { create(data: ArrayBuffer, name: string): string; revoke(url: string): void; probe(url: string): Promise<number> };
 }
 
 const FREEZE = "audio-lab";
@@ -98,6 +105,7 @@ const STORAGE_KEY = "bitacora:audio-lab:v1";
 const STEP_MS = 80;
 const REPEAT_GAP_MS = 350;
 const MAX_LOCAL_FILES = 8;
+const MAX_LOCAL_MUSIC = 4;
 
 const clone = <T,>(v: T): T => structuredClone(v);
 
@@ -115,8 +123,13 @@ export class AudioLabController {
   private readonly fetcher: typeof fetch;
   private readonly now: () => number;
   private readonly storage: LabDeps["storage"];
+  private readonly musicSession: MusicSession;
+  private readonly blobs: NonNullable<LabDeps["blobs"]>;
+  private musicFileToken = 0;
 
   constructor(private readonly deps: LabDeps) {
+    this.musicSession = new MusicSession({ main: deps.music, assets: deps.assets, create: deps.musicCreate });
+    this.blobs = deps.blobs ?? defaultBlobs();
     this.fetcher = deps.fetcher ?? ((...a) => fetch(...a));
     this.now = deps.now ?? (() => performance.now());
     this.storage = deps.storage === undefined ? safeStorage() : deps.storage;
@@ -135,6 +148,7 @@ export class AudioLabController {
       solo: false,
       spatialTest: true,
       diagnostics: deps.sfx.diagnostics(),
+      music: NO_MUSIC,
       server: { status: "checking", zones: [] },
       save: { status: "idle", messages: [], warnings: [] },
       notice: "",
@@ -167,7 +181,7 @@ export class AudioLabController {
   async opened(): Promise<void> {
     this.open = true;
     this.applyMode(this.state.mode);
-    this.pollTimer ??= setInterval(() => this.set({ diagnostics: this.deps.sfx.diagnostics() }), 250);
+    this.pollTimer ??= setInterval(() => this.set({ diagnostics: this.deps.sfx.diagnostics(), music: this.musicSession.snapshot() }), 250);
     await this.refreshServer();
   }
 
@@ -175,6 +189,7 @@ export class AudioLabController {
   closed(): void {
     this.open = false;
     this.stopTests();
+    this.stopMusic();
     this.setSolo(false);
     this.setAmbientPaused(false);
     this.deps.controls.set(FREEZE, false);
@@ -185,7 +200,11 @@ export class AudioLabController {
 
   dispose(): void {
     this.closed();
-    for (const f of this.state.files) this.deps.sfx.releaseTemp(f.key);
+    for (const f of this.state.files) {
+      if (isMusicFile(f)) {
+        if (f.url) this.blobs.revoke(f.url);
+      } else this.deps.sfx.releaseTemp(localAssetId(f.key));
+    }
     this.listeners.clear();
   }
 
@@ -308,6 +327,9 @@ export class AudioLabController {
       drafts.sounds = {};
       drafts.presets = {};
       drafts.general = {};
+      drafts.music = {};
+    } else if (scope.kind === "music") {
+      drafts.music = {};
     } else if (scope.kind === "emitter") {
       const key = soundKey(scope.zoneId, scope.soundId);
       delete drafts.sounds[key];
@@ -320,14 +342,19 @@ export class AudioLabController {
       if (zoneId === this.deps.sfx.zoneId) this.deps.sfx.setEmitterDraft(soundId, null);
     }
     this.syncSession();
+    if (scope === "all" || scope.kind === "music") {
+      this.musicSession.restoreSession(this.musicSaved());
+      this.musicSession.follow(this.musicSaved(), this.state.files);
+    }
     this.notice(scope === "all" ? "Se descartaron todos los ajustes sin guardar." : "Se restablecieron los valores guardados en el proyecto.");
   }
 
   /** Aplica los borradores a la sesión del juego (sin tocar el disco ni recrear el juego). */
   apply(): void {
     this.syncSession();
+    const musicNote = Object.keys(this.state.drafts.music).length ? this.musicSession.applyToSession(this.musicNow(), this.state.files) : null;
     this.set({ applied: true });
-    this.notice("Ajustes aplicados a esta sesión. Aún no están guardados en el proyecto.");
+    this.notice(`Ajustes aplicados a esta sesión. Aún no están guardados en el proyecto.${musicNote ? ` ${musicNote}` : ""}`);
   }
 
   private syncSession(): void {
@@ -353,7 +380,7 @@ export class AudioLabController {
 
   /** Cuánta memoria de audio decodificado usan los archivos de prueba. */
   localBytes(files = this.state.files): number {
-    return files.reduce((n, f) => n + f.decodedBytes, 0);
+    return files.filter((f) => !isMusicFile(f)).reduce((n, f) => n + f.decodedBytes, 0);
   }
 
   /**
@@ -409,7 +436,9 @@ export class AudioLabController {
 
   /** Libera memoria quitando los archivos de prueba más viejos que ningún borrador usa, hasta que `extra` bytes quepan. */
   private makeRoom(extra: number): boolean {
-    let files = [...this.state.files];
+    // Solo los efectos: la música tiene su propio tope (`makeRoomMusic`).
+    let files = this.state.files.filter((f) => !isMusicFile(f));
+    const music = this.state.files.filter(isMusicFile);
     const used = this.usedKeys();
     while (files.length && (this.localBytes(files) + extra > AUDIO_LAB_LIMITS.maxDecodedBytes || files.length >= MAX_LOCAL_FILES + (extra ? 1 : 0))) {
       const victim = files.find((f) => !used.has(f.key));
@@ -417,7 +446,7 @@ export class AudioLabController {
       this.deps.sfx.releaseTemp(localAssetId(victim.key));
       files = files.filter((f) => f !== victim);
     }
-    if (files.length !== this.state.files.length) this.set({ files });
+    if (files.length !== this.state.files.filter((f) => !isMusicFile(f)).length) this.set({ files: [...files, ...music] });
     return this.localBytes(files) + extra <= AUDIO_LAB_LIMITS.maxDecodedBytes;
   }
 
@@ -426,6 +455,7 @@ export class AudioLabController {
     const d = this.state.drafts;
     for (const s of Object.values(d.sounds)) if (isLocalAssetId(s.assetId)) out.add(localKeyOf(s.assetId));
     for (const p of Object.values(d.presets)) if (p && isLocalAssetId(p.assetId)) out.add(localKeyOf(p.assetId));
+    for (const t of d.music.tracks ?? []) if (isLocalAssetId(t)) out.add(localKeyOf(t));
     return out;
   }
 
@@ -434,8 +464,14 @@ export class AudioLabController {
       this.notice("Ese archivo lo usa un ajuste sin guardar: reasigna o restablece ese ajuste primero.");
       return;
     }
-    this.stopAll();
-    this.deps.sfx.releaseTemp(localAssetId(key));
+    const file = this.state.files.find((f) => f.key === key);
+    if (file && isMusicFile(file)) {
+      if (this.musicSession.active) this.stopMusic();
+      if (file.url) this.blobs.revoke(file.url);
+    } else {
+      this.stopAll();
+      this.deps.sfx.releaseTemp(localAssetId(key));
+    }
     this.set({ files: this.state.files.filter((f) => f.key !== key) });
   }
 
@@ -615,6 +651,7 @@ export class AudioLabController {
   /** «Detener todo»: todas las pruebas y los sonidos del mapa, al instante. */
   stopAll(): void {
     this.stopTests();
+    this.stopMusic();
     this.deps.sfx.stopAll();
     this.setAmbientPaused(true);
     this.notice("Todo detenido, también el ambiente del mapa. «Reanudar el ambiente» lo devuelve.");
@@ -712,9 +749,180 @@ export class AudioLabController {
       if (c.type === "sound") delete drafts.sounds[soundKey(c.zoneId, c.soundId)];
       else if (c.type === "preset") delete drafts.presets[c.event];
       else if (c.type === "general") drafts.general = {};
+      else if (c.type === "music") drafts.music = {};
     }
     this.set({ drafts, server: { ...this.state.server, versions: result.versions }, save: { status: "ok", action: "save", messages: [...result.saved, "La página se recarga sola para usar lo guardado."], warnings: result.warnings }, applied: false });
     this.persist();
+  }
+
+  // ---- música ------------------------------------------------------------------------------------------------------
+
+  /** `audio.music` tal como está guardado en el proyecto. */
+  musicSaved(): MusicConfig {
+    return this.deps.config.audio.music;
+  }
+
+  /** `audio.music` con el borrador aplicado (lo que se prueba y se guardaría). */
+  musicNow(): MusicConfig {
+    return musicWith(this.musicSaved(), this.state.drafts.music);
+  }
+
+  musicCatalog(): Array<{ id: string; label: string; durationSeconds?: number }> {
+    return this.musicSession.catalog();
+  }
+
+  /** El título que se muestra de una pista de la lista (el crédito de su recurso, o el del archivo local). */
+  trackLabel(id: string): { title: string; artist: string; durationSeconds?: number; local: boolean; missing: boolean } {
+    const t = this.musicSession.trackOf(id, this.state.files);
+    return { title: t?.title ?? id, artist: t?.artist ?? "", durationSeconds: this.musicSession.durationOf(id, this.state.files), local: isLocalAssetId(id), missing: t === null };
+  }
+
+  /** El fundido más largo que admite la lista actual (menos de la mitad de la pista más corta), o `null` si no se conoce. */
+  crossfadeLimitMs(): number | null {
+    return this.musicSession.crossfadeLimitMs(this.musicNow().tracks, this.state.files);
+  }
+
+  musicFiles(): LocalFile[] {
+    return this.state.files.filter(isMusicFile);
+  }
+
+  /** Cambia la música (un borrador): lo que ya coincide con lo guardado deja de ser borrador y la prueba que suena lo sigue en el acto. */
+  editMusic(patch: MusicDraft): void {
+    const saved = this.musicSaved() as unknown as Record<string, unknown>;
+    const merged = clampMusic({ ...this.state.drafts.music, ...patch }) as Record<string, unknown>;
+    const music: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(merged)) if (!sameValue(v, saved[k])) music[k] = v;
+    const drafts = clone(this.state.drafts);
+    drafts.music = music as MusicDraft;
+    this.set({ drafts, applied: false, save: IDLE_SAVE });
+    this.musicSession.follow(this.musicNow(), this.state.files);
+    this.set({ music: this.musicSession.snapshot() });
+  }
+
+  addTrack(id: string): void {
+    const tracks = this.musicNow().tracks;
+    if (!tracks.includes(id)) this.editMusic({ tracks: [...tracks, id] });
+  }
+
+  removeTrack(index: number): void {
+    const tracks = [...this.musicNow().tracks];
+    if (index >= 0 && index < tracks.length) {
+      tracks.splice(index, 1);
+      this.editMusic({ tracks });
+    }
+  }
+
+  moveTrack(index: number, delta: -1 | 1): void {
+    const tracks = [...this.musicNow().tracks];
+    const to = index + delta;
+    if (index < 0 || index >= tracks.length || to < 0 || to >= tracks.length) return;
+    [tracks[index], tracks[to]] = [tracks[to], tracks[index]];
+    this.editMusic({ tracks });
+  }
+
+  /** «Probar música»: suena la lista del borrador desde la pista `index` con el reproductor de prueba; la música real de la sesión calla mientras. */
+  playMusic(index = 0): void {
+    if (this.deps.sfx.getState().muted) return this.notice("El sonido está silenciado: actívalo con el botón «Sonido» para escuchar la música.");
+    if (this.deps.sfx.getState().hidden) return this.notice("La pestaña está en segundo plano: la música se detiene hasta que vuelva.");
+    // El clic es el gesto del visitante: la reproducción empieza en esta misma llamada, antes de cualquier espera.
+    const why = this.musicSession.start(this.musicNow(), this.state.files, index);
+    void this.deps.sfx.unlock();
+    this.set({ music: this.musicSession.snapshot() });
+    if (why) return this.notice(why);
+    const label = this.trackLabel(this.musicNow().tracks[index] ?? "").title;
+    this.notice(`Probando la música desde «${label}» con el volumen y el fundido del borrador.`);
+  }
+
+  skipMusic(): void {
+    if (!this.musicSession.skip()) return this.notice("Primero pulsa «Probar música».");
+    this.set({ music: this.musicSession.snapshot() });
+  }
+
+  /** «Probar el fundido»: salta la pista a unos segundos de su final para oír cómo enlaza con la siguiente. */
+  fadeTestMusic(): void {
+    if (!this.musicSession.fadeTest(this.musicNow().crossfadeMs)) return this.notice("Primero pulsa «Probar música» y espera a que la pista cargue.");
+    this.notice(`La pista salta a ${Math.round(this.musicNow().crossfadeMs / 1000 + 4)} s de su final: escucha el fundido con la siguiente.`);
+  }
+
+  stopMusic(): void {
+    this.musicSession.stop();
+    this.set({ music: NO_MUSIC });
+    if (this.state.solo) this.deps.music?.setSessionGain(0); // «Solo» sigue calla la música real
+  }
+
+  /**
+   * Incorpora pistas de música desde archivos del visitante (WAV, MP3, OGG o M4A). Se transmiten por flujo desde la memoria de la pestaña:
+   * no se decodifican. Cada una lleva su crédito (se edita aparte) y no está verificada hasta que se diga lo contrario. Gana la última
+   * selección, y la memoria tiene tope (4 archivos y 64 MB).
+   */
+  async addMusicFiles(list: File[]): Promise<void> {
+    const token = ++this.musicFileToken;
+    for (const file of list) {
+      if (token !== this.musicFileToken) return;
+      const problem = await this.addMusicOne(file, token);
+      if (problem === "stale") return;
+      this.notice(problem ?? `«${file.name}» está listo: añádelo a la lista y complétale el crédito.`);
+    }
+  }
+
+  private async addMusicOne(file: File, token: number, credit?: MusicCredit): Promise<string | "stale" | null> {
+    const format = formatOf(file.name);
+    if (!format) return `«${file.name}»: formato no admitido. Usa WAV, MP3, OGG o M4A.`;
+    if (file.size > AUDIO_LAB_LIMITS.maxMusicFileBytes) return `«${file.name}» pesa ${(file.size / 1024 / 1024).toFixed(1)} MB; el máximo para una pista de música es ${AUDIO_LAB_LIMITS.maxMusicFileBytes / 1024 / 1024} MB.`;
+    if (!this.makeRoomMusic(file.size)) return `No cabe «${file.name}» entre las pistas de prueba (máximo ${MAX_LOCAL_MUSIC} archivos y ${AUDIO_LAB_LIMITS.maxDecodedBytes / 1024 / 1024} MB): quita alguna que no uses.`;
+    const data = await file.arrayBuffer();
+    if (token !== this.musicFileToken) return "stale";
+    const name = file.name.split(/[\\/]/).pop() ?? file.name;
+    const url = this.blobs.create(data, name);
+    let duration: number;
+    try {
+      duration = await this.blobs.probe(url);
+    } catch (e) {
+      this.blobs.revoke(url);
+      return `«${name}»: el navegador no pudo leerlo como audio (${e instanceof Error ? e.message : String(e)}).`;
+    }
+    if (token !== this.musicFileToken) {
+      this.blobs.revoke(url);
+      return "stale";
+    }
+    if (!(duration > 0)) {
+      this.blobs.revoke(url);
+      return `«${name}»: no se pudo medir su duración.`;
+    }
+    if (duration > AUDIO_LAB_LIMITS.maxMusicSeconds) {
+      this.blobs.revoke(url);
+      return `«${name}» dura ${Math.round(duration)} s; el máximo para una pista de música es ${AUDIO_LAB_LIMITS.maxMusicSeconds} s.`;
+    }
+    const key = `${this.nextFile++}`;
+    const title = name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
+    const local: LocalFile = {
+      key, name, label: `Música: ${credit?.title ?? title}`, data, durationSeconds: duration, sizeBytes: file.size, decodedBytes: 0, format, kind: "music", url,
+      credit: credit ?? { title, artist: "", license: "Por confirmar", sourceUrl: "", attribution: "", verified: false },
+    };
+    this.set({ files: [...this.state.files, local] });
+    return null;
+  }
+
+  /** Libera la memoria de las pistas locales que ningún borrador usa (las más viejas primero) hasta que `extra` bytes quepan. */
+  private makeRoomMusic(extra: number): boolean {
+    let music = this.state.files.filter(isMusicFile);
+    const used = this.usedKeys();
+    const bytes = (list: LocalFile[]) => list.reduce((n, f) => n + f.sizeBytes, 0);
+    while (music.length && (bytes(music) + extra > AUDIO_LAB_LIMITS.maxDecodedBytes || music.length >= MAX_LOCAL_MUSIC)) {
+      const victim = music.find((f) => !used.has(f.key));
+      if (!victim) return false;
+      if (victim.url) this.blobs.revoke(victim.url);
+      music = music.filter((f) => f !== victim);
+      this.set({ files: this.state.files.filter((f) => f !== victim) });
+    }
+    return bytes(music) + extra <= AUDIO_LAB_LIMITS.maxDecodedBytes;
+  }
+
+  /** Cambia el crédito de una pista local (título, autor, licencia, enlace, atribución y si está verificada). */
+  editMusicCredit(key: string, patch: Partial<MusicCredit>): void {
+    const files = this.state.files.map((f) => (f.key === key && isMusicFile(f) ? { ...f, credit: { ...(f.credit as MusicCredit), ...patch }, label: `Música: ${patch.title ?? f.credit?.title ?? f.name}` } : f));
+    this.set({ files, save: IDLE_SAVE });
+    this.musicSession.follow(this.musicNow(), files);
   }
 
   // ---- exportar e importar ajustes -------------------------------------------------------------------------------------------
@@ -742,9 +950,10 @@ export class AudioLabController {
         return this.notice(`No se pudo importar: los datos de «${a.name}» no son válidos.`);
       }
       const file = new File([data], a.name);
-      const token = ++this.fileToken;
+      const music = a.kind === "music";
+      const token = music ? ++this.musicFileToken : ++this.fileToken;
       const before = new Set(this.state.files.map((f) => f.key));
-      const problem = await this.addOne(file, token);
+      const problem = music ? await this.addMusicOne(file, token, a.credit) : await this.addOne(file, token);
       if (problem) return this.notice(problem === "stale" ? "Importación cancelada por otra selección." : problem);
       const created = this.state.files.find((f) => !before.has(f.key));
       if (created) keyMap.set(a.key, created.key);
@@ -752,8 +961,9 @@ export class AudioLabController {
     // Las claves del paquete se sustituyen por las del laboratorio.
     const remap = (assetId: string) => (isLocalAssetId(assetId) ? localAssetId(keyMap.get(localKeyOf(assetId)) ?? localKeyOf(assetId)) : assetId);
     for (const [k, s] of Object.entries(drafts.sounds)) drafts.sounds[k] = { ...s, assetId: remap(s.assetId) };
+    if (drafts.music.tracks) drafts.music = { ...drafts.music, tracks: drafts.music.tracks.map(remap) };
     for (const [e, p] of Object.entries(drafts.presets) as Array<[SfxEventId, OneShotPreset | null]>) if (p) drafts.presets[e] = { ...p, assetId: remap(p.assetId) };
-    this.set({ drafts: { sounds: { ...this.state.drafts.sounds, ...drafts.sounds }, presets: { ...this.state.drafts.presets, ...drafts.presets }, general: { ...this.state.drafts.general, ...drafts.general } }, applied: false });
+    this.set({ drafts: { sounds: { ...this.state.drafts.sounds, ...drafts.sounds }, presets: { ...this.state.drafts.presets, ...drafts.presets }, general: { ...this.state.drafts.general, ...drafts.general }, music: { ...this.state.drafts.music, ...drafts.music } }, applied: false });
     this.notice(`Paquete importado: ${pkg.changes.length} ajuste(s) y ${pkg.assets.length} archivo(s) como borradores. Revísalos y guárdalos.`);
   }
 
@@ -778,6 +988,8 @@ export class AudioLabController {
         sounds: Object.fromEntries(Object.entries(drafts.sounds).filter(([, s]) => !isLocalAssetId(s.assetId))),
         presets: Object.fromEntries(Object.entries(drafts.presets).filter(([, p]) => !p || !isLocalAssetId(p.assetId))),
         general: drafts.general,
+        // Una pista de un archivo local no sobrevive a una recarga: sin la lista, el resto del borrador (volumen, orden, fundido) sí.
+        music: Object.fromEntries(Object.entries(drafts.music).filter(([k, v]) => !(k === "tracks" && (v as string[]).some(isLocalAssetId)))) as MusicDraft,
       };
       if (!hasDrafts(plain) && !selection) this.storage.removeItem(STORAGE_KEY);
       else this.storage.setItem(STORAGE_KEY, JSON.stringify({ drafts: plain, selection, zoneId }));
@@ -806,4 +1018,20 @@ function safeStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> | nu
   } catch {
     return null;
   }
+}
+
+/** Direcciones temporales y medición de duración con el navegador (sustituibles en las pruebas). */
+function defaultBlobs(): NonNullable<LabDeps["blobs"]> {
+  return {
+    create: (data) => URL.createObjectURL(new Blob([data])),
+    revoke: (url) => URL.revokeObjectURL(url),
+    probe: (url) =>
+      new Promise<number>((resolve, reject) => {
+        const audio = new Audio();
+        audio.preload = "metadata";
+        audio.addEventListener("loadedmetadata", () => resolve(audio.duration), { once: true });
+        audio.addEventListener("error", () => reject(new Error("formato no reconocido")), { once: true });
+        audio.src = url;
+      }),
+  };
 }

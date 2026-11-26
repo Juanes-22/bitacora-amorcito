@@ -1,14 +1,16 @@
 {
-    "activeFile": "",
+    "activeFile": "maps/zona-b.tmj",
     "expandedProjectPaths": [
+        "maps",
+        "."
     ],
     "fileStates": {
         "maps/zona-a.tmj": {
             "scale": 1.0749,
             "selectedLayer": 0,
             "viewCenter": {
-                "x": 903.8050051167551,
-                "y": 556.3308214717649
+                "x": 723.7882593729651,
+                "y": 537.7244394827426
             }
         },
         "maps/zona-a.tmx": {
@@ -19,8 +21,16 @@
                 "y": 549.6119152506818
             }
         },
+        "maps/zona-b.tmj": {
+            "scale": 0.7576,
+            "selectedLayer": 9,
+            "viewCenter": {
+                "x": 609.820485744456,
+                "y": 551.7423442449841
+            }
+        },
         "tilesets/catalogo.tsj": {
-            "scaleInDock": 1
+            "scaleInDock": 0.1293
         },
         "tilesets/catalogo.tsx": {
             "dynamicWrapping": true
@@ -33,9 +43,13 @@
     "map.tileWidth": 2,
     "map.width": 724,
     "openFiles": [
+        "maps/zona-a.tmj",
+        "maps/zona-b.tmj"
     ],
     "project": "bitacora.tiled-project",
     "recentFiles": [
+        "maps/zona-a.tmj",
+        "maps/zona-b.tmj",
         "maps/zona-a.tmx"
     ],
     "tileset.lastUsedFormat": "tsx",

@@ -60,7 +60,10 @@ const PREFETCH_S = 20;
 const MASTER_FADE_MS = 500;
 
 interface Slot {
+  /** Posición de la pista en la lista actual; −1 si la quitaron de la lista mientras sonaba (termina de sonar y sigue la lista). */
   index: number;
+  /** La pista de este elemento de audio: no depende de la lista, que el laboratorio puede cambiar mientras suena. */
+  track: MusicTrack;
   audio: AudioLike;
   started: boolean;
   onEnded: () => void;
@@ -95,7 +98,7 @@ export class MusicPlayer {
   private unsubscribeVisibility: (() => void) | undefined;
   private failuresInRow = 0;
 
-  constructor(private readonly options: MusicOptions, muted: boolean, private readonly deps: MusicDeps = {}) {
+  constructor(private options: MusicOptions, muted: boolean, private readonly deps: MusicDeps = {}) {
     this.createAudio = deps.createAudio ?? ((url) => new Audio(url));
     this.random = deps.random ?? Math.random;
     this.now = deps.now ?? (() => Date.now());
@@ -141,6 +144,76 @@ export class MusicPlayer {
 
   get mixGain(): number {
     return this.sessionGain;
+  }
+
+  /**
+   * Cambia la configuración en vivo (el laboratorio de sonidos, SPEC 6.5): el volumen, el fundido y el orden se aplican en el acto; la
+   * pista que suena sigue sonando aunque la quiten de la lista (al terminar sigue la lista nueva) y la pista ya preparada se vuelve a
+   * elegir con la lista nueva. Con la lista vacía se detiene todo; si estaba vacía y ya se había empezado, empieza.
+   */
+  reconfigure(next: MusicOptions): void {
+    this.options = next;
+    for (const slot of this.slots) slot.index = next.tracks.findIndex((t) => t.id === slot.track.id);
+    const [, preloaded] = this.slots;
+    if (preloaded && !preloaded.started) {
+      this.release(preloaded);
+      this.slots = this.slots.filter((s) => s !== preloaded);
+    }
+    if (next.tracks.length === 0) {
+      for (const slot of [...this.slots]) this.release(slot);
+      this.slots = [];
+      this.stopTimer();
+      this.set({ status: "idle", track: null });
+      return;
+    }
+    if (this.started && this.slots.length === 0 && !this.state.muted && !this.suspended) this.begin();
+  }
+
+  /** Empieza ya la pista `index` de la lista (con el fundido de entrada), cortando la que suena. `false` si no existe. */
+  jumpTo(index: number): boolean {
+    if (!Number.isInteger(index) || index < 0 || index >= this.options.tracks.length) return false;
+    if (!this.started) {
+      this.started = true;
+      this.unsubscribeVisibility = this.visibility.subscribe(() => this.onVisibility());
+    }
+    for (const slot of [...this.slots]) this.release(slot);
+    this.slots = [];
+    this.current = index;
+    this.failuresInRow = 0;
+    this.masterTarget = this.state.muted ? 0 : 1;
+    this.master = this.masterTarget;
+    this.suspended = this.visibility.isHidden();
+    const slot = this.open(index);
+    this.set({ track: slot.track });
+    if (!this.suspended && !this.state.muted) this.playSlot(slot);
+    this.ensureTimer();
+    return true;
+  }
+
+  /** Salta a la pista siguiente de la lista. */
+  skip(): boolean {
+    const [head] = this.slots;
+    return this.jumpTo(head ? this.following(head) : firstIndex(this.options.tracks.length, this.options.order, this.random));
+  }
+
+  /** Lleva la pista que suena a `seconds` segundos de su final: para oír el fundido con la siguiente sin esperar. */
+  seekNearEnd(seconds: number): boolean {
+    const head = this.slots[0];
+    if (!head || !Number.isFinite(head.audio.duration)) return false;
+    head.audio.currentTime = Math.max(0, head.audio.duration - Math.max(0, seconds));
+    return true;
+  }
+
+  /** Dónde va la pista que suena (para el laboratorio): `null` si no hay ninguna. */
+  progress(): { track: MusicTrack; timeSeconds: number; durationSeconds: number | null } | null {
+    const head = this.slots[0];
+    if (!head) return null;
+    return { track: head.track, timeSeconds: head.audio.currentTime, durationSeconds: Number.isFinite(head.audio.duration) ? head.audio.duration : null };
+  }
+
+  /** La configuración vigente (la que dejó `reconfigure`). */
+  get config(): MusicOptions {
+    return this.options;
   }
 
   /** Apaga o enciende; si el navegador había bloqueado la reproducción, el gesto reintenta en lugar de apagar. */
@@ -210,21 +283,26 @@ export class MusicPlayer {
     const audio = this.createAudio(track.url);
     audio.preload = "auto";
     audio.volume = 0;
-    const slot: Slot = { index, audio, started: false, onEnded: () => this.onEnded(slot), onError: () => this.onError(slot) };
+    const slot: Slot = { index, track, audio, started: false, onEnded: () => this.onEnded(slot), onError: () => this.onError(slot) };
     audio.addEventListener("ended", slot.onEnded);
     audio.addEventListener("error", slot.onError);
     this.slots.push(slot);
     return slot;
   }
 
+  /** La pista que sigue a la de este elemento; si ya no está en la lista, se empieza la lista como al arrancar. */
+  private following(slot: Slot): number {
+    const count = this.options.tracks.length;
+    return slot.index < 0 ? firstIndex(count, this.options.order, this.random) : nextIndex(count, slot.index, this.options.order, this.random);
+  }
+
   private openNext(head: Slot): void {
-    const index = nextIndex(this.options.tracks.length, head.index, this.options.order, this.random);
-    this.open(index);
+    this.open(this.following(head));
   }
 
   private playSlot(slot: Slot): void {
     slot.started = true;
-    if (slot === this.slots[0]) this.set({ status: this.state.status === "playing" ? "playing" : "loading", track: this.options.tracks[slot.index] });
+    if (slot === this.slots[0]) this.set({ status: this.state.status === "playing" ? "playing" : "loading", track: slot.track });
     let result: Promise<void> | undefined;
     try {
       result = slot.audio.play();
@@ -234,7 +312,7 @@ export class MusicPlayer {
     }
     result?.then(
       () => {
-        if (this.slots[0] === slot) this.set({ status: this.suspended || this.state.muted ? this.state.status : "playing", track: this.options.tracks[slot.index] });
+        if (this.slots[0] === slot) this.set({ status: this.suspended || this.state.muted ? this.state.status : "playing", track: slot.track });
       },
       (error: unknown) => {
         if ((error as { name?: string } | undefined)?.name === "NotAllowedError") {
@@ -258,17 +336,17 @@ export class MusicPlayer {
     if (next) {
       this.current = next.index;
       if (!next.started && !this.suspended) this.playSlot(next);
-      this.set({ track: this.options.tracks[next.index] });
+      this.set({ track: next.track });
     } else if (this.started && !this.state.muted) {
       // Sin fundido ni pista preparada (lista de una sola pista o duración desconocida): sigue la siguiente.
-      this.current = nextIndex(this.options.tracks.length, slot.index, this.options.order, this.random);
+      this.current = this.following(slot);
       const fresh = this.open(this.current);
       if (!this.suspended) this.playSlot(fresh);
     }
   }
 
   private onError(slot: Slot): void {
-    const track = this.options.tracks[slot.index];
+    const track = slot.track;
     const wasHead = this.slots[0] === slot;
     this.release(slot);
     this.slots = this.slots.filter((s) => s !== slot);
@@ -284,10 +362,10 @@ export class MusicPlayer {
     if (next) {
       // La siguiente ya estaba preparada: pasa a ser la que suena.
       this.current = next.index;
-      this.set({ track: this.options.tracks[next.index] });
+      this.set({ track: next.track });
       if (!this.suspended && !next.started) this.playSlot(next);
     } else {
-      this.current = nextIndex(this.options.tracks.length, slot.index, this.options.order, this.random);
+      this.current = this.following(slot);
       const fresh = this.open(this.current);
       if (!this.suspended) this.playSlot(fresh);
     }

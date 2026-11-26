@@ -1,4 +1,4 @@
-import type { MapSound, OneShotPreset, SfxConfig } from "../../config/types";
+import type { AssetEntry, AudioConfig, MapSound, OneShotPreset, SfxConfig } from "../../config/types";
 import type { SfxEventId } from "../../config/sounds";
 
 /**
@@ -19,11 +19,17 @@ export const AUDIO_LAB_LIMITS = {
   maxSeconds: 60,
   /** Memoria máxima de audio decodificado que conserva el laboratorio para sus pruebas, en bytes (PCM de 32 bits en coma flotante). */
   maxDecodedBytes: 64 * 1024 * 1024,
-  /** Tamaño máximo de una solicitud al servidor. */
-  maxRequestBytes: 24 * 1024 * 1024,
+  /** Tamaño máximo de una pista de música, en bytes (la música se transmite por flujo: no se decodifica entera). */
+  maxMusicFileBytes: 12 * 1024 * 1024,
+  /** Duración máxima de una pista de música, en segundos. */
+  maxMusicSeconds: 20 * 60,
+  /** Tamaño máximo de una solicitud al servidor (una pista de música, un efecto y los cambios). */
+  maxRequestBytes: 32 * 1024 * 1024,
 } as const;
 
 export const AUDIO_FORMATS = ["wav", "mp3", "ogg", "m4a"] as const;
+/** Qué es un archivo nuevo del catálogo: un efecto de sonido (`kind` «sfx») o una pista de música (`kind` «music», con su crédito). */
+export type NewAssetKind = "sfx" | "music";
 export type AudioFormat = (typeof AUDIO_FORMATS)[number];
 
 /** Huellas de los archivos que vio el panel: si alguno de los que se van a escribir cambió, el guardado es un conflicto. */
@@ -46,7 +52,14 @@ export interface NewAsset {
   dataBase64: string;
   /** Duración que midió el navegador al decodificarlo (los WAV se miden también en el servidor). */
   durationSeconds: number;
+  /** Por defecto, un efecto de sonido. */
+  kind?: NewAssetKind;
+  /** Obligatorio en la música: título, autor, licencia, enlace de origen, texto de atribución y si está verificada. */
+  credit?: AssetEntry["credit"];
 }
+
+/** Lo que el laboratorio puede cambiar de `audio.music`; en `tracks`, un archivo nuevo se referencia como `local:<clave>`. */
+export type MusicDraft = Partial<Pick<AudioConfig["music"], "active" | "rotation" | "volume" | "crossfadeMs" | "tracks">>;
 
 export type SaveChange =
   /** Crea o actualiza un emisor del mapa. `assetKey` sustituye a `sound.assetId` por el recurso recién incorporado. */
@@ -55,6 +68,8 @@ export type SaveChange =
   | { type: "preset"; event: SfxEventId; preset: OneShotPreset | null; assetKey?: string }
   /** Cambia el volumen general, el límite de voces o si los efectos están activos. */
   | { type: "general"; sfx: Partial<Pick<SfxConfig, "active" | "volume" | "maxVoices">> }
+  /** Cambia la música de fondo (`audio.music`): lista, orden, volumen y fundido; las pistas nuevas van como `local:<clave>`. */
+  | { type: "music"; music: MusicDraft }
   /** Solo incorpora el archivo al catálogo (para poder asignarlo después). */
   | { type: "asset"; assetKey: string };
 

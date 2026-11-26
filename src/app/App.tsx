@@ -83,6 +83,10 @@ function Loaded({ config, assets }: { config: BitacoraConfig; assets: AssetRegis
   const preferences = useMemo(() => new PreferencesStorage(), []);
   const music = useMemo(() => createMusicPlayer(config, assets, preferences), [config, assets, preferences]);
   useEffect(() => () => music?.dispose(), [music]);
+  // Solo desarrollo: lo usan las pruebas E2E y el laboratorio de sonidos para inspeccionar la música real.
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __BITACORA_MUSIC__?: unknown }).__BITACORA_MUSIC__ = music;
+  }, [music]);
   // Los efectos de sonido (SPEC 6.5) son otro servicio, también ajeno al progreso: uno por carga, que el juego recibe y al que se conecta.
   // Solo existe si están configurados y activos (o si el laboratorio de desarrollo lo pide); sin él el juego es el de siempre.
   const labRequested = audioLabRequested();

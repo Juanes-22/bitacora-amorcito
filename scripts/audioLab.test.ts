@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { MapSound, MapsFile, SfxConfig } from "../src/config/types";
-import { AUDIO_LAB_HEADER, AUDIO_LAB_ROUTE, type SaveRequest, type SaveResult } from "../src/dev/audio-lab/protocol";
-import { readAudioSfx, setAudioSfx } from "./lib/audio-lab/configText";
+import { AUDIO_LAB_HEADER, AUDIO_LAB_LIMITS, AUDIO_LAB_ROUTE, type MusicDraft, type SaveRequest, type SaveResult } from "../src/dev/audio-lab/protocol";
+import { readAudioMusic, readAudioSfx, setAudioMusic, setAudioSfx } from "./lib/audio-lab/configText";
 import { acquireSaveLock, isSaveLocked, SaveBusyError } from "./lib/audio-lab/lock";
 import { saveAudioLab, validateRequest } from "./lib/audio-lab/save";
 import { patchSound, PatchError, findSoundObject, listSoundIds } from "./lib/audio-lab/tmj";
@@ -26,6 +26,8 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 const real = defaultPaths();
 const COPIED = ["public/config", "public/assets/assets.json", "public/assets/audio/sfx", "tools/tiled"];
+/** Carpetas donde un guardado puede AÑADIR archivos y que además son pesadas: una carpeta propia con un enlace por cada archivo existente (si fuera un único enlace, lo escrito iría a parar al proyecto real). */
+const LINKED_FILES = ["public/assets/audio/music"];
 const SKIP = new Set(["tools/tiled/backups", "tools/tiled/previews", "tools/tiled/bitacora.tiled-session", "tools/tiled/.audio-lab.lock"]);
 const dirs: string[] = [];
 
@@ -35,8 +37,11 @@ function mirror(source: string, target: string, rel: string): void {
   for (const name of readdirSync(source)) {
     const r = `${rel}/${name}`;
     if (SKIP.has(r)) continue;
-    if (COPIED.includes(r)) cpSync(join(source, name), join(target, name), { recursive: true, filter: (f) => !SKIP.has(`${rel}/${f.slice(source.length + 1)}`) });
-    else if (COPIED.some((c) => c.startsWith(`${r}/`))) mirror(join(source, name), join(target, name), r);
+    if (LINKED_FILES.includes(r)) {
+      mkdirSync(join(target, name), { recursive: true });
+      for (const f of readdirSync(join(source, name))) symlinkSync(join(source, name, f), join(target, name, f));
+    } else if (COPIED.includes(r)) cpSync(join(source, name), join(target, name), { recursive: true, filter: (f) => !SKIP.has(`${rel}/${f.slice(source.length + 1)}`) });
+    else if ([...COPIED, ...LINKED_FILES].some((c) => c.startsWith(`${r}/`))) mirror(join(source, name), join(target, name), r);
     else symlinkSync(join(source, name), join(target, name));
   }
 }
@@ -47,7 +52,10 @@ function workspace(): Paths {
   mirror(join(real.root, "tools"), join(root, "tools"), "tools");
   return defaultPaths(root);
 }
+const realMusicBefore = readdirSync(join(real.assetsDir, "audio/music")).sort();
 afterAll(() => {
+  // Ninguna prueba escribe en el proyecto real: su carpeta de música sigue teniendo solo lo que tenía.
+  expect(readdirSync(join(real.assetsDir, "audio/music")).sort()).toEqual(realMusicBefore);
   for (const d of dirs) {
     try {
       chmodSync(join(d, "tools/tiled/maps"), 0o755);
@@ -373,6 +381,129 @@ describe("saveAudioLab: archivos nuevos en el catálogo (AC-94)", () => {
   });
 });
 
+describe("saveAudioLab: la música de fondo (audio.music, AC-98)", () => {
+  const music = (p: Paths) => JSON.parse(text(p.configFile)).audio.music as Required<MusicDraft>;
+  const credit = { title: "Mi pista", artist: "Yo", license: "CC0", sourceUrl: "https://example.org/pista", attribution: "", verified: false };
+  const track = (key: string, name: string, bytes: Buffer, over: Record<string, unknown> = {}) => ({ ...asset(key, name, bytes, bytes.length / 44100), kind: "music" as const, credit, ...over });
+
+  it("escribir lo mismo que ya hay deja bitacora.json byte a byte igual (el formato de la región se conserva)", async () => {
+    const p = workspace();
+    const before = text(p.configFile);
+    expect(setAudioMusic(before, readAudioMusic(before)!)).toBe(before);
+    const r = ok(await saveAudioLab(p, request(p, [{ type: "music", music: { ...music(p) } }])));
+    expect(text(p.configFile)).toBe(before);
+    expect(r.saved.join(" ")).toContain("audio.music");
+  });
+
+  it("cambiar el volumen, el orden, el fundido y la lista toca SOLO la región audio.music", async () => {
+    const p = workspace();
+    const before = text(p.configFile);
+    const snap = snapshot(p);
+    const current = music(p);
+    const tracks = [current.tracks[2], current.tracks[0]]; // se quita una y se reordena
+    ok(await saveAudioLab(p, request(p, [{ type: "music", music: { volume: 0.2, rotation: "shuffle", crossfadeMs: 1500, tracks } }])));
+    expect(music(p)).toEqual({ ...current, volume: 0.2, rotation: "shuffle", crossfadeMs: 1500, tracks });
+    const after = text(p.configFile);
+    expect(JSON.stringify({ ...JSON.parse(after), audio: { ...JSON.parse(after).audio, music: null } })).toBe(JSON.stringify({ ...JSON.parse(before), audio: { ...JSON.parse(before).audio, music: null } }));
+    expect(readAudioSfx(after)).toEqual(readAudioSfx(before));
+    expect(lines(before, after)).toBeLessThanOrEqual(4); // volume, rotation, crossfadeMs y tracks
+    const now = snapshot(p);
+    for (const f of ["/public/config/maps.json", "/public/assets/assets.json", "/tools/tiled/maps/zona-a.tmj", "/tools/tiled/maps/zona-b.tmj"]) expect(now[f]).toBe(snap[f]);
+  });
+
+  it("rechaza una lista con una pista repetida, inexistente o que no es de música, y la música activa sin pistas", async () => {
+    const p = workspace();
+    const before = snapshot(p);
+    const current = music(p);
+    const cases: Array<[MusicDraft, RegExp]> = [
+      [{ tracks: [current.tracks[0], current.tracks[0]] }, /repetida/],
+      [{ tracks: ["audio.music.no-existe"] }, /no-existe|no encontrado/],
+      [{ tracks: ["audio.sfx.test-river"] }, /kind|music/],
+      [{ tracks: [] }, /vacía/],
+      [{ volume: 3 }, /volume/],
+      [{ rotation: "al-reves" as never }, /rotation/],
+    ];
+    for (const [music_, message] of cases) {
+      const r = await saveAudioLab(p, request(p, [{ type: "music", music: music_ }]));
+      expect(r.ok, JSON.stringify(music_)).toBe(false);
+      if (!r.ok) expect(r.errors.join(" ")).toMatch(message);
+    }
+    expect(snapshot(p)).toEqual(before);
+  });
+
+  it("un fundido que no cabe en la pista más corta se rechaza con su límite", async () => {
+    const p = workspace();
+    const r = await saveAudioLab(p, request(p, [{ type: "music", music: { crossfadeMs: 600000 } }]));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.join(" ")).toMatch(/mitad de la pista más corta/);
+  });
+
+  it("una pista nueva se copia a audio/music, se registra con su crédito (sin verificar) y entra a la lista", async () => {
+    const p = workspace();
+    const bytes = wav(12_000, 330);
+    const manifestBefore = JSON.parse(text(p.manifestFile));
+    const current = music(p);
+    const r = ok(await saveAudioLab(p, request(p, [{ type: "music", music: { tracks: [...current.tracks, "local:9"], crossfadeMs: 1000 } }], [track("9", "Mi Pista Nueva.wav", bytes)])));
+    const id = r.assets["9"];
+    expect(id).toBe("audio.music.mi-pista-nueva");
+    const manifest = JSON.parse(text(p.manifestFile));
+    expect(manifest.assets[id]).toMatchObject({ kind: "music", type: "audio", category: "audio", format: "wav", path: "audio/music/mi-pista-nueva.wav", sizeBytes: bytes.length, sha256: sha(bytes), label: "Música: Mi pista", credit });
+    expect(manifest.assets[id].durationSeconds).toBeCloseTo(12, 1);
+    expect(manifest.assetCount).toBe(manifestBefore.assetCount + 1);
+    expect(manifest.categoryCounts.audio).toBe(manifestBefore.categoryCounts.audio + 1);
+    expect(sha(join(p.assetsDir, "audio/music/mi-pista-nueva.wav"))).toBe(sha(bytes));
+    expect(music(p).tracks).toEqual([...current.tracks, id]);
+    expect(runImport(p, { apply: false })).toMatchObject({ ok: true, inSync: true });
+  });
+
+  it("el mismo archivo de música ya presente se reutiliza, y otro con el mismo nombre recibe otro ID", async () => {
+    const p = workspace();
+    const file = readdirSync(join(p.assetsDir, "audio/music"))[0];
+    const existing = readFileSync(join(p.assetsDir, "audio/music", file));
+    const first = ok(await saveAudioLab(p, request(p, [{ type: "music", music: { tracks: ["local:1"], crossfadeMs: 1000 } }], [track("1", `otra.${file.split(".").pop()}`, existing)])));
+    expect(first.assets["1"]).toMatch(/^audio\.music\./);
+    expect(JSON.parse(text(p.manifestFile)).assetCount).toBe(JSON.parse(readFileSync(join(real.assetsDir, "assets.json"), "utf8")).assetCount); // no se registró nada nuevo
+    expect(readdirSync(join(p.assetsDir, "audio/music"))).toHaveLength(3); // ni se copió nada
+  });
+
+  it("exige crédito en la música y una atribución cuando se marca verificada", async () => {
+    const p = workspace();
+    const bytes = wav(12_000);
+    const noCredit = await saveAudioLab(p, request(p, [{ type: "music", music: { tracks: ["local:1"] } }], [{ ...asset("1", "a.wav", bytes), kind: "music" } as never]));
+    expect(noCredit).toMatchObject({ ok: false, reason: "invalid" });
+    if (!noCredit.ok) expect(noCredit.errors.join(" ")).toContain("crédito");
+    const before = snapshot(p);
+    const verified = await saveAudioLab(p, request(p, [{ type: "music", music: { tracks: ["local:1"], crossfadeMs: 1000 } }], [track("1", "a.wav", bytes, { credit: { ...credit, verified: true, attribution: "" } })]));
+    expect(verified.ok).toBe(false);
+    if (!verified.ok) expect(verified.errors.join(" ")).toMatch(/atribución/);
+    expect(snapshot(p)).toEqual(before);
+    const ok2 = await saveAudioLab(p, request(p, [{ type: "music", music: { tracks: ["local:1"], crossfadeMs: 1000 } }], [track("1", "a.wav", bytes, { credit: { ...credit, verified: true, attribution: "Mi pista por Yo, CC0" } })]));
+    expect(ok2.ok).toBe(true);
+  });
+
+  it("una pista demasiado grande o que no es lo que dice su extensión se rechaza sin escribir nada", async () => {
+    const p = workspace();
+    const before = snapshot(p);
+    const big = Buffer.concat([Buffer.from("OggS"), Buffer.alloc(13 * 1024 * 1024)]);
+    for (const [name, bytes, message] of [["gigante.ogg", big, /pesa/], ["falsa.mp3", Buffer.from("esto no es un mp3 aunque lo diga su nombre"), /contenido/]] as const) {
+      const r = await saveAudioLab(p, request(p, [{ type: "music", music: { tracks: ["local:1"] } }], [track("1", name, bytes)]));
+      expect(r.ok, name).toBe(false);
+      if (!r.ok) expect(r.errors.join(" ")).toMatch(message);
+    }
+    expect(snapshot(p)).toEqual(before);
+    expect(readdirSync(join(p.assetsDir, "audio/music"))).toHaveLength(3);
+  });
+
+  it("validateRequest: los cambios de música mal formados se rechazan con la causa", () => {
+    const base = { version: 1, base: {}, assets: [] };
+    expect(validateRequest({ ...base, changes: [{ type: "music" }] })[0]).toContain("music: falta");
+    expect(validateRequest({ ...base, changes: [{ type: "music", music: { tracks: "no" } }] })[0]).toContain("lista de IDs");
+    expect(validateRequest({ ...base, changes: [{ type: "music", music: { tracks: ["local:fantasma"] } }] })[0]).toContain("fantasma");
+    expect(validateRequest({ ...base, assets: [{ key: "1", name: "a.wav", dataBase64: "", durationSeconds: 1, kind: "music" }], changes: [{ type: "music", music: {} }] })[0]).toContain("crédito");
+    expect(validateRequest({ ...base, assets: [{ key: "1", name: "a.wav", dataBase64: "", durationSeconds: 1, kind: "video" }], changes: [{ type: "music", music: {} }] })[0]).toContain("kind");
+  });
+});
+
 describe("validateRequest, audioFile y parcheo de Tiled", () => {
   it("rechaza solicitudes mal formadas con la causa", () => {
     expect(validateRequest(null)).toEqual(["la solicitud no es de la versión 1"]);
@@ -475,7 +606,7 @@ describe("rutas de desarrollo del laboratorio (AC-94, AC-95)", () => {
     expect((await post("/save", "{no es json")).status).toBe(400);
     expect((await post("/save", "{}", "text/plain")).status).toBe(415);
     expect((await call("/save")).status).toBe(405);
-    const huge = `{"pad":"${"x".repeat(25 * 1024 * 1024)}"}`;
+    const huge = `{"pad":"${"x".repeat(AUDIO_LAB_LIMITS.maxRequestBytes + 1024 * 1024)}"}`;
     const big = await post("/save", huge).catch(() => null);
     expect(big === null || big.status === 413).toBe(true);
   });

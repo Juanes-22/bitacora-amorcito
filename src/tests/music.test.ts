@@ -447,3 +447,110 @@ describe("PreferencesStorage (AC-51)", () => {
     expect(PREFERENCES_KEY).not.toContain("progress");
   });
 });
+
+describe("configuración en vivo para el laboratorio (reconfigure, jumpTo, skip, seekNearEnd, progress)", () => {
+  const options = (tracks: MusicTrack[], over: Partial<{ order: "sequential" | "shuffle"; volume: number; crossfadeMs: number }> = {}) => ({ tracks, order: "sequential" as const, volume: 0.4, crossfadeMs: 2000, ...over });
+  const playing = async (player: MusicPlayer) => {
+    player.start();
+    await flush();
+    ticks(player, 10);
+  };
+
+  it("el volumen y el fundido nuevos se aplican en el acto, sin cortar la pista que suena", async () => {
+    const { player } = make();
+    await playing(player);
+    const head = audio(0);
+    expect(player.getState().track?.id).toBe("a");
+    head.currentTime = 30;
+    ticks(player, 5);
+    expect(head.volume).toBeCloseTo(0.4, 5);
+    player.reconfigure(options(TRACKS, { volume: 0.1, crossfadeMs: 500 }));
+    ticks(player, 5);
+    expect(head.volume).toBeCloseTo(0.1, 5);
+    expect(player.getState().track?.id).toBe("a");
+    expect(head.paused).toBe(false);
+    expect(player.config.crossfadeMs).toBe(500);
+  });
+
+  it("la pista que suena sigue aunque la quiten de la lista; al terminar sigue la lista nueva desde el principio", async () => {
+    const { player } = make();
+    await playing(player);
+    const head = audio(0);
+    player.reconfigure(options([TRACKS[1], TRACKS[2]]));
+    expect(head.paused).toBe(false); // «a» ya no está en la lista pero termina de sonar
+    expect(player.getState().track?.id).toBe("a");
+    head.emit("ended");
+    await flush();
+    expect(player.getState().track?.id).toBe("b"); // empieza la lista nueva
+  });
+
+  it("reordenar la lista no corta la pista, y la siguiente sale de la lista nueva", async () => {
+    const { player } = make();
+    await playing(player);
+    audio(0).currentTime = 85; // dentro de los 20 s finales: ya se había preparado la siguiente («b»)
+    ticks(player, 3);
+    expect(FakeAudio.all.length).toBe(2);
+    player.reconfigure(options([TRACKS[0], TRACKS[2], TRACKS[1]])); // ahora tras «a» va «c»
+    expect(audio(1).removedSrc).toBe(true); // la preparada con la lista vieja se descarta
+    ticks(player, 3);
+    const last = FakeAudio.all.at(-1)!;
+    expect(last.src).toBe("/c.ogg");
+    expect(player.getState().track?.id).toBe("a");
+  });
+
+  it("dejar la lista vacía detiene todo y volver a llenarla, si ya se había empezado, empieza", async () => {
+    const { player } = make();
+    await playing(player);
+    player.reconfigure(options([]));
+    expect(player.getState()).toMatchObject({ status: "idle", track: null });
+    expect(audio(0).removedSrc).toBe(true);
+    player.reconfigure(options([TRACKS[2]]));
+    await flush();
+    expect(player.getState().track?.id).toBe("c");
+  });
+
+  it("jumpTo empieza esa pista ya (cortando la actual), con el fundido de entrada; un índice inválido no hace nada", async () => {
+    const { player } = make();
+    await playing(player);
+    expect(player.jumpTo(2)).toBe(true);
+    await flush();
+    expect(audio(0).removedSrc).toBe(true);
+    expect(player.getState().track?.id).toBe("c");
+    expect(FakeAudio.all.at(-1)!.src).toBe("/c.ogg");
+    expect(player.jumpTo(9)).toBe(false);
+    expect(player.jumpTo(-1)).toBe(false);
+    expect(player.jumpTo(1.5)).toBe(false);
+    expect(player.getState().track?.id).toBe("c");
+  });
+
+  it("jumpTo arranca aunque aún no se hubiera llamado a start(); en silencio queda lista pero no suena", async () => {
+    const a = make();
+    expect(a.player.jumpTo(1)).toBe(true);
+    await flush();
+    expect(a.player.getState().track?.id).toBe("b");
+    expect(audio(0).paused).toBe(false);
+    FakeAudio.all = [];
+    const b = make({ muted: true });
+    expect(b.player.jumpTo(1)).toBe(true);
+    await flush();
+    expect(audio(0).playCalls).toBe(0);
+  });
+
+  it("skip pasa a la siguiente (en orden o al azar sin repetir) y progress/seekNearEnd dicen y mueven dónde va la pista", async () => {
+    const { player } = make();
+    await playing(player);
+    expect(player.progress()).toMatchObject({ track: { id: "a" }, durationSeconds: 100 });
+    expect(player.seekNearEnd(5)).toBe(true);
+    expect(audio(0).currentTime).toBe(95);
+    expect(player.progress()!.timeSeconds).toBe(95);
+    expect(player.skip()).toBe(true);
+    expect(player.getState().track?.id).toBe("b");
+    expect(player.skip()).toBe(true);
+    expect(player.getState().track?.id).toBe("c");
+    expect(player.skip()).toBe(true);
+    expect(player.getState().track?.id).toBe("a");
+    const none = make().player;
+    expect(none.progress()).toBeNull();
+    expect(none.seekNearEnd(3)).toBe(false);
+  });
+});

@@ -7,6 +7,8 @@ import { join, resolve } from "node:path";
 
 /** Lo que se COPIA (rutas relativas al proyecto); todo lo demás de `public/assets` se enlaza. */
 const COPIED = ["public/config", "public/assets/assets.json", "public/assets/audio/sfx", "src", "scripts", "tools/tiled"];
+/** Carpetas donde un guardado puede añadir archivos y que son pesadas: una carpeta propia con un enlace por archivo (con un único enlace, lo escrito iría al proyecto real). */
+const LINKED_FILES = ["public/assets/audio/music"];
 const FILES = ["index.html", "package.json", "tsconfig.json", "tsconfig.node.json", "vite.config.ts"];
 const SKIP = new Set(["tools/tiled/backups", "tools/tiled/previews", "tools/tiled/bitacora.tiled-session", "tools/tiled/.audio-lab.lock"]);
 
@@ -17,8 +19,11 @@ function mirror(source, target, rel = "") {
     const from = join(source, name);
     const to = join(target, name);
     if (SKIP.has(r)) continue;
-    if (COPIED.includes(r)) cpSync(from, to, { recursive: true, filter: (f) => !SKIP.has(resolve(f).slice(resolve(source).length - rel.length)) });
-    else if (COPIED.some((c) => c.startsWith(`${r}/`))) mirror(from, to, r);
+    if (LINKED_FILES.includes(r)) {
+      mkdirSync(to, { recursive: true });
+      for (const f of readdirSync(from)) symlinkSync(join(from, f), join(to, f));
+    } else if (COPIED.includes(r)) cpSync(from, to, { recursive: true, filter: (f) => !SKIP.has(resolve(f).slice(resolve(source).length - rel.length)) });
+    else if ([...COPIED, ...LINKED_FILES].some((c) => c.startsWith(`${r}/`))) mirror(from, to, r);
     else symlinkSync(from, to);
   }
 }

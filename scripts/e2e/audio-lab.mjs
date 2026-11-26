@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { configJson, harness } from "./helpers.mjs";
 import { writeTestFiles } from "./wav.mjs";
 
-const { wav: WAV, fake: FAKE, dir: TMP } = writeTestFiles();
+const { wav: WAV, fake: FAKE, dir: TMP, longWav: MUSIC_WAV } = writeTestFiles();
 const sha = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 const REPO_FILES = ["public/config/bitacora.json", "public/config/maps.json", "public/assets/assets.json", "tools/tiled/maps/zona-a.tmj", "tools/tiled/maps/zona-b.tmj"];
 const repoHashes = () => Object.fromEntries(REPO_FILES.map((f) => [f, sha(f)]));
@@ -41,7 +41,21 @@ const clickWorld = async (page, x, y) => {
 };
 const pickEmitter = (page, id) => panel(page).locator(".lab-emitter", { hasText: id }).click();
 
+/** Registra cada `new Audio()` (la música real y la de prueba del laboratorio): la única forma de observar un audio que no está en el DOM. */
+const spyAudio = () => {
+  window.__audios = [];
+  const Original = window.Audio;
+  window.Audio = function (src) {
+    const a = new Original(src);
+    window.__audios.push(a);
+    return a;
+  };
+  window.Audio.prototype = Original.prototype;
+};
+const audios = (page) => page.evaluate(() => window.__audios.map((a, i) => ({ i, src: (a.currentSrc || a.src || "").split("/").pop(), paused: a.paused, volume: Math.round(a.volume * 1000) / 1000, t: Math.round(a.currentTime * 10) / 10, hasSrc: a.hasAttribute("src") })));
+const repoMusic = () => readdirSync("public/assets/audio/music").sort().join(",");
 const repoBefore = repoHashes();
+const musicFilesBefore = repoMusic();
 /** El progreso y las preferencias del visitante en el almacenamiento (el laboratorio no debe tocarlos). */
 const stateOf = async (t) => {
   const stored = await t.stored();
@@ -64,13 +78,13 @@ try {
 
   // ---- Con ?audioLab=1: panel, modos, pruebas ----------------------------------------------------------------
   {
-    const t = await h.open({ query: "?audioLab=1" });
+    const t = await h.open({ query: "?audioLab=1", init: spyAudio });
     await watchControls(t.page);
     check("LAB-3: con ?audioLab=1 aparece el botón «Sonidos» (ya en la portada)", (await toggle(t.page).count()) === 1);
     await t.start();
     const stateBefore = await stateOf(t);
     await openLab(t.page);
-    check("LAB-4: el botón queda expandido y el panel tiene las tres pestañas", (await toggle(t.page).getAttribute("aria-expanded")) === "true" && (await panel(t.page).getByRole("tab").allInnerTexts()).join("|") === "Mapa|Presets|Archivo de prueba");
+    check("LAB-4: el botón queda expandido y el panel tiene las cuatro pestañas", (await toggle(t.page).getAttribute("aria-expanded")) === "true" && (await panel(t.page).getByRole("tab").allInnerTexts()).join("|") === "Mapa|Presets|Música|Archivo de prueba");
 
     // Modo mapa: la escena queda congelada
     await t.page.waitForTimeout(300);
@@ -175,6 +189,80 @@ try {
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
     check("LAB-21: «Exportar ajustes» descarga un paquete versionado con el cambio y el archivo dentro", pkg.format === "bitacora-audio-lab" && pkg.version === 1 && pkg.changes.some((c) => c.type === "sound" && c.soundId === "rio-pradera" && c.assetKey) && pkg.assets.length === 1 && pkg.assets[0].name === "tono-nuevo.wav" && pkg.assets[0].dataBase64.length > 100, JSON.stringify({ ...pkg, assets: pkg.assets.map((a) => ({ ...a, dataBase64: `${a.dataBase64.length} chars` })) }).slice(0, 400));
 
+    // ---- Música: probar, ajustar en vivo, reordenar, añadir un archivo propio, aplicar a la sesión ----------------------------------
+    await panel(t.page).getByRole("tab", { name: "Música" }).click();
+    const music = panel(t.page).getByRole("region", { name: "Música de fondo" });
+    const tracksNow = () => music.locator(".lab-tracks li strong").allInnerTexts();
+    const savedTracks = configJson.audio.music.tracks;
+    check("LAB-M1: la pestaña Música lista las pistas del proyecto en su orden, con sus controles", (await tracksNow()).length === savedTracks.length && /Beyond The Clouds/i.test((await tracksNow())[0]) && (await music.getByRole("button", { name: "Probar música" }).count()) === 1 && (await music.getByLabel("Volumen", { exact: true }).inputValue()) === String(configJson.audio.music.volume));
+    const mainBefore = await t.page.evaluate(() => window.__BITACORA_MUSIC__.getState().track?.id);
+    await music.getByRole("button", { name: "Probar música" }).click();
+    await t.page.waitForTimeout(1500);
+    const musicNow = await audios(t.page);
+    const preview = musicNow.filter((a) => a.hasSrc && !a.paused);
+    check("LAB-M2: «Probar música» suena con un reproductor propio del laboratorio y la música real del juego calla (mezcla de sesión, no silencio)", preview.length >= 2 && (await t.page.evaluate(() => window.__BITACORA_MUSIC__.mixGain)) === 0 && !(await t.page.evaluate(() => window.__BITACORA_MUSIC__.getState().muted)), JSON.stringify(musicNow));
+    check("LAB-M2b: el estado muestra el título que suena", /Beyond The Clouds/i.test(await music.locator(".lab-music-now").innerText()), await music.locator(".lab-music-now").innerText());
+    await t.page.waitForTimeout(3200); // el fundido de entrada (2,5 s) termina y el volumen es el configurado
+    const lastAudio = async () => (await audios(t.page)).filter((a) => a.hasSrc && !a.paused).at(-1);
+    const v0 = (await lastAudio()).volume;
+    await music.getByLabel("Volumen", { exact: true }).fill("0.1");
+    await t.page.waitForTimeout(700);
+    const v1 = (await lastAudio()).volume;
+    check("LAB-M3: el volumen del borrador se oye en vivo, sin reiniciar la pista", v0 > 0.3 && Math.abs(v1 - 0.1) < 0.02, JSON.stringify({ v0, v1 }));
+    // Reordenar: la última pista pasa a ser la penúltima
+    await music.getByRole("button", { name: /^Subir «Little Town/ }).click();
+    const reordered = await tracksNow();
+    check("LAB-M4: «Subir» cambia el orden de la lista y deja un borrador visible; la prueba sigue sonando", /Little Town/i.test(reordered[1]) && (await music.locator(".lab-tag", { hasText: "sin guardar" }).count()) >= 1 && (await lastAudio()) !== undefined);
+    await music.getByRole("button", { name: "Siguiente pista" }).click();
+    await t.page.waitForTimeout(800);
+    check("LAB-M5: «Siguiente pista» salta a la siguiente de la lista del borrador (Little Town, ahora segunda)", /Little Town/i.test(await music.locator(".lab-music-now").innerText()), await music.locator(".lab-music-now").innerText());
+
+    // Un archivo propio: se añade con su crédito y suena desde la memoria de la pestaña
+    await panel(t.page).locator("#lab-music-input").setInputFiles(MUSIC_WAV);
+    await panel(t.page).locator(".lab-filelist li", { hasText: "pista-larga.wav" }).waitFor();
+    await panel(t.page).getByLabel("Título", { exact: true }).fill("Mi pista de prueba");
+    await panel(t.page).getByRole("button", { name: "Añadir a la lista" }).click();
+    const withLocal = await tracksNow();
+    check("LAB-M6: una pista de un archivo propio entra a la lista con el título de su crédito y marcada como local (sin guardar)", withLocal.length === savedTracks.length + 1 && /Mi pista de prueba/.test(withLocal.at(-1)) && /archivo local/.test(await music.locator(".lab-tracks li").last().innerText()), JSON.stringify(withLocal));
+    await music.getByRole("button", { name: /^Probar desde «Mi pista de prueba»/ }).click();
+    await t.page.waitForTimeout(1200);
+    check("LAB-M7: y se puede probar desde esa pista (suena desde una dirección temporal blob: de la memoria de la pestaña)", await t.page.evaluate(() => [...window.__audios].some((a) => !a.paused && a.src.startsWith("blob:"))));
+    check("LAB-M7b: el fundido de la lista no puede superar la mitad de la pista más corta: el panel muestra el límite", /Máximo \d+ ms/.test(await music.innerText()), await music.getByLabel("Fundido entre pistas").evaluate((el) => el.parentElement.innerText));
+
+    // El fundido demasiado largo se avisa en el panel y el servidor lo rechaza al comprobar (sin escribir nada)
+    await panel(t.page).getByRole("button", { name: "Quitar «Mi pista de prueba» de la lista" }).click();
+    await music.getByLabel("Fundido entre pistas").fill("900000");
+    check("LAB-M8: un fundido mayor que el límite se avisa en el panel", (await music.getByRole("alert").filter({ hasText: "mayor que el máximo" }).count()) === 1);
+    await music.getByRole("button", { name: "Comprobar" }).click();
+    await t.page.waitForTimeout(1200);
+    const bad = await panel(t.page).locator(".lab-save").innerText();
+    check("LAB-M9: «Comprobar» le pide al servidor que lo valide y este lo rechaza con el motivo, sin escribir nada", /mitad de la pista más corta/.test(bad) && JSON.stringify(repoHashes()) === JSON.stringify(repoBefore), bad);
+    await music.getByLabel("Fundido entre pistas").fill("2000");
+    await music.getByRole("button", { name: "Comprobar" }).click();
+    await t.page.waitForTimeout(1200);
+    check("LAB-M10: con un fundido válido «Comprobar» da el visto bueno y sigue sin escribir nada", /Comprobado/.test(await panel(t.page).locator(".lab-save").innerText()) && JSON.stringify(repoHashes()) === JSON.stringify(repoBefore) && repoMusic() === musicFilesBefore);
+
+    // Aplicar a la sesión: la música REAL toma el borrador; «Detener» devuelve su volumen
+    await music.getByRole("button", { name: "Aplicar a esta sesión" }).click();
+    await t.page.waitForTimeout(500);
+    const real = await t.page.evaluate(() => { const c = window.__BITACORA_MUSIC__.config; return { tracks: c.tracks.map((x) => x.id), volume: c.volume, crossfadeMs: c.crossfadeMs }; });
+    check("LAB-M11: «Aplicar a esta sesión» cambia la música real en vivo (orden, volumen y fundido del borrador)", real.tracks[1] === "audio.music.little-town-orchestral" && real.volume === 0.1 && real.crossfadeMs === 2000, JSON.stringify(real));
+    await music.getByRole("button", { name: "Detener", exact: true }).click();
+    await t.page.waitForTimeout(800);
+    const stopped = await audios(t.page);
+    check("LAB-M12: «Detener» suelta el reproductor de prueba y la música real recupera su mezcla", (await t.page.evaluate(() => window.__BITACORA_MUSIC__.mixGain)) === 1 && stopped.filter((a) => a.hasSrc && !a.paused).length === 1, JSON.stringify(stopped));
+    await music.getByRole("button", { name: "Restablecer" }).click();
+    await t.page.waitForTimeout(400);
+    const back = await t.page.evaluate(() => { const c = window.__BITACORA_MUSIC__.config; return { tracks: c.tracks.map((x) => x.id), volume: c.volume }; });
+    check("LAB-M13: «Restablecer» devuelve la lista, el volumen y la música real a lo guardado en el proyecto", JSON.stringify(back.tracks) === JSON.stringify(savedTracks) && back.volume === configJson.audio.music.volume && (await music.locator(".lab-tag").count()) === 0, JSON.stringify({ back, tags: await music.locator(".lab-tag").allInnerTexts() }));
+    check("LAB-M13b: nada de la música se escribió en el repositorio (ni archivos ni catálogo)", JSON.stringify(repoHashes()) === JSON.stringify(repoBefore) && repoMusic() === musicFilesBefore);
+    await music.getByRole("button", { name: "Probar música" }).click();
+    await t.page.waitForTimeout(600);
+    await panel(t.page).getByRole("button", { name: "Detener todo" }).first().click();
+    await t.page.waitForTimeout(500);
+    check("LAB-M14: «Detener todo» también detiene la prueba de la música", (await audios(t.page)).filter((a) => a.hasSrc && !a.paused).length === 1 && (await t.page.evaluate(() => window.__BITACORA_MUSIC__.mixGain)) === 1);
+    await panel(t.page).getByRole("button", { name: "Reanudar el ambiente" }).click();
+
     // Presets: probar sin conceder insignias
     await panel(t.page).getByRole("tab", { name: "Presets" }).click();
     const progressBefore = JSON.stringify((await t.stored())["bitacora:progress:v1"] ?? (await t.stored()));
@@ -202,7 +290,9 @@ try {
     check("LAB-24: al cerrar el panel no queda pausa, ni voces de prueba, ni oyente virtual", (await panel(t.page).count()) === 0 && !((await reasons(t.page)) ?? []).includes("audio-lab") && (await diag(t.page)).voices.filter((v) => v.kind === "test").length === 0 && !(await diag(t.page)).virtual);
     const stateAfter = await stateOf(t);
     check("LAB-24b: tras toda la sesión del laboratorio las preferencias del visitante (silencio) siguen idénticas y ninguna lectura se marcó", stateAfter.prefs === stateBefore.prefs && Object.values(stateAfter.progress).every((v) => !/"readSectionIds":\[[^\]]/.test(v) && !/completedAt/.test(v)), JSON.stringify({ stateBefore: stateBefore.prefs, stateAfter: stateAfter.prefs }));
-    check("LAB-25: sin errores en la consola", t.errors.length === 0, t.errors.join(" | "));
+    // «Comprobar» con un fundido imposible (LAB-M9) es un 422 buscado: el navegador lo anota como error de recurso; cualquier otro error sí cuenta.
+    const unexpected = t.errors.filter((e) => !/status of 422/.test(e));
+    check("LAB-25: sin más errores en la consola que el 422 buscado de la comprobación del fundido", unexpected.length === 0 && t.errors.length <= 1, t.errors.join(" | "));
     await t.close();
   }
 } catch (e) {

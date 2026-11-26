@@ -7,6 +7,7 @@ import type { BitacoraConfig } from "../../config/types";
 import { AudioLabController } from "./controller";
 import { splitSoundKey } from "./draft";
 import { MapView } from "./MapView";
+import { MusicPanel } from "./MusicPanel";
 import { Diagnostics, EmitterEditor, FilePanel, PresetsPanel } from "./panels";
 import { SelectField } from "./fields";
 import "./audioLab.css";
@@ -17,10 +18,11 @@ import "./audioLab.css";
  * juego. Se carga con `import()` bajo `import.meta.env.DEV`: la compilación de producción no lo incluye.
  */
 
-type Tab = "map" | "presets" | "files";
+type Tab = "map" | "presets" | "music" | "files";
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "map", label: "Mapa" },
   { id: "presets", label: "Presets" },
+  { id: "music", label: "Música" },
   { id: "files", label: "Archivo de prueba" },
 ];
 
@@ -82,7 +84,7 @@ export default function AudioLabHost({ sfx, music, config, assets, controls, sta
   const drafted = useMemo(() => new Set(Object.keys(state.drafts.sounds).map((k) => splitSoundKey(k)).filter((k) => k.zoneId === state.zoneId).map((k) => k.soundId)), [state.drafts, state.zoneId]);
   const diagMap = useMemo(() => new Map(state.diagnostics.emitters.map((e) => [e.id, e])), [state.diagnostics]);
   const selectedId = state.selection?.kind === "emitter" && state.selection.zoneId === state.zoneId ? state.selection.soundId : null;
-  const dirtyCount = Object.keys(state.drafts.sounds).length + Object.keys(state.drafts.presets).length + Object.keys(state.drafts.general).length;
+  const dirtyCount = Object.keys(state.drafts.sounds).length + Object.keys(state.drafts.presets).length + Object.keys(state.drafts.general).length + (Object.keys(state.drafts.music).length ? 1 : 0);
   const listener = state.mode === "virtual" ? state.virtual : (state.diagnostics.listener ?? state.virtual);
   const sfxActive = sfx.enabled;
 
@@ -216,6 +218,11 @@ export default function AudioLabHost({ sfx, music, config, assets, controls, sta
           {tab === "presets" ? (
             <div role="tabpanel" id={`${panelId}-panel-presets`} aria-labelledby={`${panelId}-tab-presets`} className="lab-tabpanel">
               <PresetsPanel lab={lab} state={state} />
+            </div>
+          ) : null}
+          {tab === "music" ? (
+            <div role="tabpanel" id={`${panelId}-panel-music`} aria-labelledby={`${panelId}-tab-music`} className="lab-tabpanel">
+              <MusicPanel lab={lab} state={state} />
             </div>
           ) : null}
           {tab === "files" ? (

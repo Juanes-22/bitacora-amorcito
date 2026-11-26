@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { mergeConfig } from "../../../src/config/mapsFile";
 import { SFX_EVENT_IDS, SOUND_LIMITS } from "../../../src/config/sounds";
-import type { AssetEntry, AssetManifest, BitacoraContent, MapSound, MapsFile, OneShotPreset, SfxConfig } from "../../../src/config/types";
+import type { AssetEntry, AssetManifest, AudioConfig, BitacoraContent, MapSound, MapsFile, OneShotPreset, SfxConfig } from "../../../src/config/types";
 import { AUDIO_LAB_LIMITS, type FileVersions, type NewAsset, type SaveChange, type SaveRequest, type SaveResult } from "../../../src/dev/audio-lab/protocol";
 import { backupFile, readProject, writeAtomic, type Paths } from "../tiled/files";
 import { projectJson, computeImport, runImport, type ImportInputs } from "../tiled/run";
@@ -12,7 +12,7 @@ import { tiledJson, usesUnicodeEscapes } from "../tiled/tiledJson";
 import type { ImportReport } from "../tiled/run";
 import type { TiledMap } from "../tiled/types";
 import { AudioFileError, inspectAudioFile, slugify } from "./audioFile";
-import { readAudioSfx, setAudioSfx } from "./configText";
+import { readAudioMusic, readAudioSfx, setAudioMusic, setAudioSfx } from "./configText";
 import { acquireSaveLock, SaveBusyError } from "./lock";
 import { addAssetEntries } from "./manifestText";
 import { patchSound, PatchError } from "./tmj";
@@ -62,6 +62,8 @@ export function validateRequest(req: unknown): string[] {
   for (const a of r.assets as NewAsset[]) {
     if (typeof a?.key !== "string" || typeof a.name !== "string" || typeof a.dataBase64 !== "string" || typeof a.durationSeconds !== "number") errors.push("un archivo nuevo no tiene key, name, dataBase64 y durationSeconds");
     else if (keys.has(a.key)) errors.push(`el archivo «${a.key}» está repetido`);
+    else if (a.kind !== undefined && a.kind !== "sfx" && a.kind !== "music") errors.push(`el archivo «${a.key}»: kind debe ser «sfx» o «music»`);
+    else if (a.kind === "music" && (typeof a.credit !== "object" || a.credit === null || typeof a.credit.title !== "string" || typeof a.credit.artist !== "string" || typeof a.credit.license !== "string")) errors.push(`la pista «${a.key}» necesita su crédito (título, autor y licencia)`);
     else keys.add(a.key);
   }
   (r.changes as SaveChange[]).forEach((c, i) => {
@@ -75,6 +77,10 @@ export function validateRequest(req: unknown): string[] {
       else if (c.preset !== null && (typeof c.preset !== "object" || typeof c.preset.assetId !== "string")) errors.push(`${at}.preset: debe ser null o {assetId, volume, rate}`);
     } else if (c?.type === "general") {
       if (typeof c.sfx !== "object" || c.sfx === null) errors.push(`${at}.sfx: falta`);
+    } else if (c?.type === "music") {
+      if (typeof c.music !== "object" || c.music === null) errors.push(`${at}.music: falta`);
+      else if (c.music.tracks !== undefined && (!Array.isArray(c.music.tracks) || c.music.tracks.some((t) => typeof t !== "string"))) errors.push(`${at}.music.tracks: debe ser una lista de IDs`);
+      else for (const t of c.music.tracks ?? []) if (t.startsWith("local:") && !keys.has(t.slice(6))) errors.push(`${at}.music.tracks: el archivo «${t.slice(6)}» no está en la solicitud`);
     } else if (c?.type === "asset") {
       if (typeof c.assetKey !== "string") errors.push(`${at}.assetKey: falta`);
     } else errors.push(`${at}.type: desconocido`);
@@ -91,7 +97,7 @@ function touchedBy(changes: SaveChange[], hasAssets: boolean): { manifest: boole
     if (c.type === "sound") {
       t.maps = true;
       t.zones.add(c.zoneId);
-    } else if (c.type === "preset" || c.type === "general") t.config = true;
+    } else if (c.type === "preset" || c.type === "general" || c.type === "music") t.config = true;
   }
   return t;
 }
@@ -137,26 +143,35 @@ function saveNow(paths: Paths, request: SaveRequest, options: SaveOptions): Save
       } catch {
         return fail("invalid", [`«${a.name}»: los datos no son base64 válido`]);
       }
+      const kind = a.kind ?? "sfx";
       let info;
       try {
-        info = inspectAudioFile(a.name, bytes, a.durationSeconds);
+        info = inspectAudioFile(a.name, bytes, a.durationSeconds, kind);
       } catch (e) {
         if (e instanceof AudioFileError) return fail("invalid", [e.message]);
         throw e;
       }
       const sha = createHash("sha256").update(bytes).digest("hex");
-      const same = Object.entries(manifest.assets).find(([, e]) => e.kind === "sfx" && e.sha256 === sha);
+      const same = Object.entries(manifest.assets).find(([, e]) => e.kind === kind && e.sha256 === sha);
       if (same) {
         registered[a.key] = same[0]; // el mismo archivo ya está en el catálogo: se reutiliza
         continue;
       }
       const base = slugify(a.name);
       let slug = base;
-      for (let n = 2; manifest.assets[`audio.sfx.${slug}`] || entries.some(([id]) => id === `audio.sfx.${slug}`) || existsSync(join(paths.assetsDir, "audio", "sfx", `${slug}.${info.format}`)); n++) slug = `${base}-${n}`;
-      const id = `audio.sfx.${slug}`;
-      const path = `audio/sfx/${slug}.${info.format}`;
-      const label = a.label?.trim() || `Efecto de sonido: ${base.replace(/-/g, " ")}`;
-      entries.push([id, { path, type: "audio", format: info.format, category: "audio", label, kind: "sfx", sizeBytes: bytes.length, sha256: sha, originalPath: basename(a.name), durationSeconds: info.durationSeconds }]);
+      for (let n = 2; manifest.assets[`audio.${kind}.${slug}`] || entries.some(([id]) => id === `audio.${kind}.${slug}`) || existsSync(join(paths.assetsDir, "audio", kind, `${slug}.${info.format}`)); n++) slug = `${base}-${n}`;
+      const id = `audio.${kind}.${slug}`;
+      const path = `audio/${kind}/${slug}.${info.format}`;
+      if (kind === "music") {
+        // Una pista de música lleva su crédito (SPEC 6.4): sin licencia verificada la entrega final queda bloqueada (§10), no se inventa una.
+        const c = a.credit as NonNullable<typeof a.credit>;
+        const credit = { title: c.title.trim() || base.replace(/-/g, " "), artist: c.artist.trim(), license: c.license.trim() || "Por confirmar", ...(c.sourceUrl?.trim() ? { sourceUrl: c.sourceUrl.trim() } : {}), attribution: (c.attribution ?? "").trim(), verified: c.verified === true };
+        const label = a.label?.trim() || `Música: ${credit.title}`;
+        entries.push([id, { path, type: "audio", format: info.format, category: "audio", label, kind: "music", sizeBytes: bytes.length, sha256: sha, originalPath: basename(a.name), durationSeconds: info.durationSeconds, credit }]);
+      } else {
+        const label = a.label?.trim() || `Efecto de sonido: ${base.replace(/-/g, " ")}`;
+        entries.push([id, { path, type: "audio", format: info.format, category: "audio", label, kind: "sfx", sizeBytes: bytes.length, sha256: sha, originalPath: basename(a.name), durationSeconds: info.durationSeconds }]);
+      }
       staged.push({ file: join(paths.assetsDir, path), bytes });
       registered[a.key] = id;
     }
@@ -170,6 +185,8 @@ function saveNow(paths: Paths, request: SaveRequest, options: SaveOptions): Save
     const notes: string[] = [];
     let sfx: SfxConfig | undefined = readAudioSfx(configText);
     let sfxTouched = false;
+    let music: AudioConfig["music"] | undefined = readAudioMusic(configText);
+    let musicTouched = false;
     const resolveAsset = (assetId: string, key?: string): string => (key !== undefined ? registered[key] : assetId);
     for (const c of request.changes) {
       if (c.type === "sound") {
@@ -201,9 +218,17 @@ function saveNow(paths: Paths, request: SaveRequest, options: SaveOptions): Save
         if (g.maxVoices !== undefined) sfx.maxVoices = g.maxVoices;
         sfxTouched = true;
         notes.push("audio.sfx: ajustes generales guardados");
+      } else if (c.type === "music") {
+        if (!music) return fail("invalid", ["bitacora.json no tiene «audio.music»: no hay música que editar"]);
+        const tracks = c.music.tracks?.map((t) => (t.startsWith("local:") ? registered[t.slice(6)] : t));
+        music = { ...music, ...c.music, tracks: tracks ?? music.tracks };
+        musicTouched = true;
+        notes.push("audio.music: guardada");
       } else notes.push(`${registered[c.assetKey]}: incorporado al catálogo`);
     }
-    const configNext = sfxTouched && sfx ? setAudioSfx(configText, sfx) : configText;
+    let configNext = configText;
+    if (sfxTouched && sfx) configNext = setAudioSfx(configNext, sfx);
+    if (musicTouched && music) configNext = setAudioMusic(configNext, music);
 
     // 4. El resultado completo, validado en memoria con la validación del proyecto. Los archivos nuevos ya tienen que existir para ello.
     for (const s of staged) {

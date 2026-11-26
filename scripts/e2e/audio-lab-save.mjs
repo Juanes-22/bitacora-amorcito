@@ -4,13 +4,14 @@
 // Uso: node scripts/e2e/audio-lab-save.mjs
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { harness } from "./helpers.mjs";
 import { writeTestFiles } from "./wav.mjs";
 import { makeWorkspace } from "./workspace.mjs";
 
-const { wav: WAV, fake: FAKE, dir: TMP } = writeTestFiles();
+const { wav: WAV, fake: FAKE, dir: TMP, longWav: MUSIC_WAV } = writeTestFiles();
+const realMusicBefore = readdirSync("public/assets/audio/music").sort().join(",");
 const ws = makeWorkspace();
 const at = (f) => join(ws.root, f);
 const read = (f) => readFileSync(at(f), "utf8");
@@ -113,6 +114,43 @@ try {
   check("SAVE-15: guardar un preset cambia solo el volumen de «badge.earned» en bitacora.json (una línea) y no toca maps.json ni Tiled", json("public/config/bitacora.json").audio.sfx.events["badge.earned"].volume === 0.3 && lines(cfgBefore, cfgAfter) === 1 && read("public/config/maps.json") === mapsBefore, `líneas distintas: ${lines(cfgBefore, cfgAfter)}`);
   check("SAVE-16: el resto de bitacora.json (rutas, textos, insignias) no cambió", JSON.stringify({ ...json("public/config/bitacora.json"), audio: null }) === JSON.stringify({ ...JSON.parse(cfgBefore), audio: null }));
   check("SAVE-17: recarga una vez", didReload3);
+  // ---- 5. La música: solo cambia audio.music; un archivo propio entra al catálogo con su crédito -----------------------------------
+  const cfgBeforeMusic = read("public/config/bitacora.json");
+  const mapsBeforeMusic = read("public/config/maps.json");
+  const tmjBeforeMusic = read("tools/tiled/maps/zona-a.tmj");
+  await panel(t.page).getByRole("tab", { name: "Música" }).click();
+  const music = panel(t.page).getByRole("region", { name: "Música de fondo" });
+  await music.getByLabel("Volumen", { exact: true }).fill("0.2");
+  await music.getByRole("button", { name: /^Subir «Little Town/ }).click();
+  const reloaded4 = t.page.waitForEvent("load", { timeout: 15000 }).then(() => true, () => false);
+  await music.getByRole("button", { name: "Guardar en el proyecto" }).click();
+  const didReload4 = await reloaded4;
+  await t.page.waitForTimeout(1500);
+  const cfgAfterMusic = read("public/config/bitacora.json");
+  const savedMusic = json("public/config/bitacora.json").audio.music;
+  check("SAVE-19: guardar la música cambia solo `audio.music` de bitacora.json (volumen y orden) y recarga una vez", savedMusic.volume === 0.2 && savedMusic.tracks[1] === "audio.music.little-town-orchestral" && lines(cfgBeforeMusic, cfgAfterMusic) <= 3 && didReload4, JSON.stringify(savedMusic));
+  check("SAVE-20: y no toca `audio.sfx`, maps.json, los mapas de Tiled ni el catálogo", JSON.stringify(json("public/config/bitacora.json").audio.sfx) === JSON.stringify(JSON.parse(cfgBeforeMusic).audio.sfx) && read("public/config/maps.json") === mapsBeforeMusic && read("tools/tiled/maps/zona-a.tmj") === tmjBeforeMusic);
+
+  // Un archivo propio: entra al catálogo (con su crédito, sin verificar) y a la lista
+  await panel(t.page).getByRole("tab", { name: "Música" }).click();
+  await panel(t.page).locator("#lab-music-input").setInputFiles(MUSIC_WAV);
+  await panel(t.page).locator(".lab-filelist li", { hasText: "pista-larga.wav" }).waitFor();
+  const card = panel(t.page).locator(".lab-filelist li", { hasText: "pista-larga.wav" });
+  await card.getByLabel("Título", { exact: true }).fill("Mi pista de prueba");
+  await card.getByLabel("Autor", { exact: true }).fill("Vanessa");
+  await card.getByLabel("Licencia", { exact: true }).fill("CC0");
+  await card.getByRole("button", { name: "Añadir a la lista" }).click();
+  const music2 = panel(t.page).getByRole("region", { name: "Música de fondo" });
+  const reloaded5 = t.page.waitForEvent("load", { timeout: 15000 }).then(() => true, () => false);
+  await music2.getByRole("button", { name: "Guardar en el proyecto" }).click();
+  const didReload5 = await reloaded5;
+  await t.page.waitForTimeout(1500);
+  const manifest2 = json("public/assets/assets.json");
+  const entry2 = manifest2.assets["audio.music.pista-larga"];
+  check("SAVE-21: la pista propia se copia a public/assets/audio/music y se registra con kind «music», su huella, su duración medida y su crédito sin verificar", existsSync(at("public/assets/audio/music/pista-larga.wav")) && sha("public/assets/audio/music/pista-larga.wav") === createHash("sha256").update(readFileSync(MUSIC_WAV)).digest("hex") && !!entry2 && entry2.kind === "music" && entry2.path === "audio/music/pista-larga.wav" && Math.abs(entry2.durationSeconds - 12) < 0.1 && entry2.credit.title === "Mi pista de prueba" && entry2.credit.artist === "Vanessa" && entry2.credit.license === "CC0" && entry2.credit.verified === false, JSON.stringify(entry2));
+  check("SAVE-22: entra a la lista de `audio.music` al final, el catálogo suma UNA entrada y recarga una vez", json("public/config/bitacora.json").audio.music.tracks.at(-1) === "audio.music.pista-larga" && manifest2.assetCount === Object.keys(manifest2.assets).length && didReload5);
+  check("SAVE-23: `tiled:check` sigue en paz y la carpeta de música del repositorio real NO cambió (todo se escribió en la copia)", (() => { try { execFileSync("npx", ["tsx", "scripts/import-tiled.ts", "--check"], { cwd: ws.root, stdio: "pipe", timeout: 120000 }); return true; } catch { return false; } })() && readdirSync("public/assets/audio/music").sort().join(",") === realMusicBefore);
+
   // El conflicto de SAVE-7 es una respuesta 409 buscada: el navegador la anota como error de recurso; cualquier otro error sí cuenta.
   const unexpected = t.errors.filter((e) => !/status of 409/.test(e));
   check("SAVE-18: sin más errores en la consola que el 409 buscado del conflicto", unexpected.length === 0 && t.errors.length <= 1, t.errors.join(" | "));

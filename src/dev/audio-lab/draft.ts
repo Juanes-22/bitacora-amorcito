@@ -1,7 +1,8 @@
 import { spatialReading } from "../../audio/spatialGain";
 import { SFX_EVENT_IDS, SOUND_DEFAULTS, SOUND_LIMITS, type SfxEventId } from "../../config/sounds";
 import type { MapSound, OneShotPreset, Point, SfxConfig } from "../../config/types";
-import { ADJUSTMENTS_FORMAT, AUDIO_FORMATS, type AdjustmentsPackage, type AudioFormat, type FileVersions, type NewAsset, type SaveChange, type SaveRequest } from "./protocol";
+import type { AudioConfig, MusicCredit } from "../../config/types";
+import { ADJUSTMENTS_FORMAT, AUDIO_FORMATS, type AdjustmentsPackage, type AudioFormat, type FileVersions, type MusicDraft, type NewAsset, type NewAssetKind, type SaveChange, type SaveRequest } from "./protocol";
 
 /**
  * El modelo de los borradores del laboratorio de sonidos (SPEC 6.5), sin React ni audio: qué se editó, qué archivos de prueba se
@@ -25,12 +26,20 @@ export interface LocalFile {
   /** Memoria que ocupa decodificado. */
   decodedBytes: number;
   format: AudioFormat;
+  /** Un efecto de sonido (por defecto) o una pista de música; la música se transmite por flujo desde `url` y lleva su crédito. */
+  kind?: NewAssetKind;
+  credit?: MusicCredit;
+  /** Dirección temporal (`blob:`) desde la que suena una pista de música local. */
+  url?: string;
 }
+
+export const isMusicFile = (f: LocalFile): boolean => f.kind === "music";
 
 export type Selection =
   | { kind: "emitter"; zoneId: string; soundId: string }
   | { kind: "preset"; event: SfxEventId }
-  | { kind: "general" };
+  | { kind: "general" }
+  | { kind: "music" };
 
 export interface Drafts {
   /** Emisores editados o nuevos, por `zoneId/soundId`. */
@@ -38,16 +47,18 @@ export interface Drafts {
   /** Presets editados; `null` es «quitar el efecto de esta acción». */
   presets: Partial<Record<SfxEventId, OneShotPreset | null>>;
   general: Partial<Pick<SfxConfig, "active" | "volume" | "maxVoices">>;
+  /** Cambios de la música de fondo (`audio.music`); las pistas de un archivo local van como `local:<clave>`. */
+  music: MusicDraft;
 }
 
-export const emptyDrafts = (): Drafts => ({ sounds: {}, presets: {}, general: {} });
+export const emptyDrafts = (): Drafts => ({ sounds: {}, presets: {}, general: {}, music: {} });
 export const soundKey = (zoneId: string, soundId: string): string => `${zoneId}/${soundId}`;
 export const splitSoundKey = (key: string): { zoneId: string; soundId: string } => {
   const i = key.indexOf("/");
   return { zoneId: key.slice(0, i), soundId: key.slice(i + 1) };
 };
 
-export const hasDrafts = (d: Drafts): boolean => Object.keys(d.sounds).length + Object.keys(d.presets).length + Object.keys(d.general).length > 0;
+export const hasDrafts = (d: Drafts): boolean => Object.keys(d.sounds).length + Object.keys(d.presets).length + Object.keys(d.general).length + Object.keys(d.music).length > 0;
 
 /** Comparación por contenido, sin depender del orden de las claves. */
 const canonical = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
@@ -124,6 +135,20 @@ export function sfxWith(saved: SfxConfig | undefined, drafts: Drafts): SfxConfig
   return { active: true, volume: 0.8, maxVoices: 12, ...(saved ?? {}), ...drafts.general, events };
 }
 
+/** La configuración de `audio.music` aplicando el borrador. */
+export function musicWith(saved: AudioConfig["music"], draft: MusicDraft): AudioConfig["music"] {
+  return { ...saved, ...draft, tracks: draft.tracks ?? saved.tracks };
+}
+
+/** Recorta un borrador de música a lo permitido (volumen 0..1, fundido entero ≥ 0, sin pistas repetidas). */
+export function clampMusic(patch: MusicDraft): MusicDraft {
+  const out: MusicDraft = { ...patch };
+  if (out.volume !== undefined) out.volume = round(clamp(out.volume, 0, 1));
+  if (out.crossfadeMs !== undefined) out.crossfadeMs = Math.round(clamp(out.crossfadeMs, 0, 600_000));
+  if (out.tracks !== undefined) out.tracks = out.tracks.filter((t, i, all) => all.indexOf(t) === i);
+  return out;
+}
+
 /** El volumen con el que se oye un emisor en una posición del oyente, y su distancia (la misma fórmula del juego). */
 export const readingAt = (sound: MapSound, listener: Point) => spatialReading(sound, listener);
 
@@ -152,14 +177,18 @@ export function changesFor(drafts: Drafts, scope: SaveScope): SaveChange[] {
       ...Object.keys(drafts.sounds).flatMap((k) => changeFor(k, drafts)),
       ...SFX_EVENT_IDS.filter((e) => e in drafts.presets).map((e) => presetChange(e, drafts.presets[e] ?? null)),
       ...(Object.keys(drafts.general).length ? [{ type: "general", sfx: drafts.general } as SaveChange] : []),
+      ...(Object.keys(drafts.music).length ? [{ type: "music", music: drafts.music } as SaveChange] : []),
     ];
   }
+  if (scope.kind === "music") return Object.keys(drafts.music).length ? [{ type: "music", music: drafts.music }] : [];
   if (scope.kind === "emitter") return changeFor(soundKey(scope.zoneId, scope.soundId), drafts);
   if (scope.kind === "preset") return scope.event in drafts.presets ? [presetChange(scope.event, drafts.presets[scope.event] ?? null)] : [];
   return Object.keys(drafts.general).length ? [{ type: "general", sfx: drafts.general }] : [];
 }
 
-export const assetKeysOf = (changes: SaveChange[]): string[] => [...new Set(changes.flatMap((c) => ("assetKey" in c && c.assetKey ? [c.assetKey] : [])))];
+export const assetKeysOf = (changes: SaveChange[]): string[] => [
+  ...new Set(changes.flatMap((c) => (c.type === "music" ? (c.music.tracks ?? []).filter(isLocalAssetId).map(localKeyOf) : "assetKey" in c && c.assetKey ? [c.assetKey] : []))),
+];
 
 export function bytesToBase64(data: ArrayBuffer): string {
   const bytes = new Uint8Array(data);
@@ -180,7 +209,7 @@ function newAssets(keys: string[], files: Map<string, LocalFile>): NewAsset[] | 
   for (const key of keys) {
     const f = files.get(key);
     if (!f) return `el archivo de prueba «${key}» ya no está cargado en el laboratorio: vuelve a elegirlo`;
-    out.push({ key, name: f.name, label: f.label, dataBase64: bytesToBase64(f.data), durationSeconds: f.durationSeconds });
+    out.push({ key, name: f.name, label: f.label, dataBase64: bytesToBase64(f.data), durationSeconds: f.durationSeconds, ...(isMusicFile(f) ? { kind: "music" as const, credit: f.credit } : {}) });
   }
   return out;
 }
@@ -223,6 +252,7 @@ export function draftsFromPackage(pkg: AdjustmentsPackage): Drafts {
     if (c.type === "sound") d.sounds[soundKey(c.zoneId, c.soundId)] = c.assetKey ? { ...c.sound, assetId: localAssetId(c.assetKey) } : c.sound;
     else if (c.type === "preset") d.presets[c.event] = c.preset === null ? null : c.assetKey ? { ...c.preset, assetId: localAssetId(c.assetKey) } : c.preset;
     else if (c.type === "general") d.general = { ...d.general, ...c.sfx };
+    else if (c.type === "music") d.music = { ...d.music, ...c.music };
   }
   return d;
 }

@@ -140,3 +140,14 @@
 @media (prefers-reduced-motion: no-preference) {
   .lab-map__sound .lab-map__outer { transition: fill 0.2s; }
 }
+
+/* Música */
+.lab-h4 { margin: 0.75rem 0 0.25rem; font-size: 0.9rem; }
+.lab-music-now { min-height: 1.4em; margin: 0.4rem 0; padding: 0.35rem 0.6rem; border-radius: 0.5rem; background: #f3ead6; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lab-music-now[data-status="playing"] { background: #e8f3ec; }
+.lab-music-now[data-status="error"] { background: #fff1e0; }
+.lab-tracks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.lab-tracks li { display: grid; gap: 0.25rem; padding: 0.4rem 0.6rem; border: 2px solid var(--tan, #d0a078); border-radius: 0.6rem; background: #fff; }
+.lab-tracks li.is-current { border-color: var(--green-deep, #204030); background: #e8f3ec; }
+.lab-track-info { display: grid; }
+.lab-row--add { grid-template-columns: 1fr auto; align-items: end; }

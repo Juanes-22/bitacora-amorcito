@@ -30,6 +30,9 @@ export function writeTestFiles() {
   const wav = join(dir, "tono-nuevo.wav");
   const fake = join(dir, "roto.wav");
   writeFileSync(wav, wavBytes());
+  // Una «pista de música» de 12 s: lo bastante larga para un fundido de 2 s (que debe ser menor que la mitad de la pista más corta).
+  const longWav = join(dir, "pista-larga.wav");
+  writeFileSync(longWav, wavBytes(12000, 330));
   writeFileSync(fake, "esto no es audio, solo texto que finge ser un archivo de sonido");
-  return { dir, wav, fake };
+  return { dir, wav, fake, longWav };
 }

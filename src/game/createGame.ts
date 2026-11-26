@@ -5,6 +5,7 @@ import type { SfxService } from "../audio/SfxService";
 import type { SfxBackend } from "../audio/sfxTypes";
 import type { BitacoraConfig, Point } from "../config/types";
 import type { GameBridge } from "./bridge/GameBridge";
+import { canvasSizeFor, renderScaleFor } from "./renderScale";
 import { EXPLORATION_SCENE, ExplorationScene } from "./scenes/ExplorationScene";
 
 export type { AssetFailure } from "./bridge/events";
@@ -32,12 +33,18 @@ export function getDeps(scene: Phaser.Scene): GameDeps {
 
 export function createGame(parent: HTMLElement, input: Omit<GameDeps, "celebrated">): Phaser.Game {
   const deps: GameDeps = { ...input, celebrated: new Set() };
+  // El lienzo se dibuja a la densidad de la pantalla (hasta 2×) y se muestra a su tamaño CSS: sin esto el navegador estira un
+  // lienzo de 1× y el mapa, sobre todo la letra de los letreros, se ve borroso (SPEC 6.3). Phaser no lo hace solo, así que el
+  // tamaño interno lo lleva este módulo (modo NONE con zoom 1/densidad) y lo ajusta al contenedor con un ResizeObserver.
+  const renderScale = renderScaleFor(window.devicePixelRatio);
+  const cssSize = () => ({ width: parent.clientWidth, height: parent.clientHeight });
+  const initial = canvasSizeFor(cssSize(), renderScale);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
     pixelArt: true,
     backgroundColor: "#1f2a1f",
-    scale: { mode: Phaser.Scale.RESIZE, width: "100%", height: "100%" },
+    scale: { mode: Phaser.Scale.NONE, width: initial.width, height: initial.height, zoom: 1 / renderScale },
     // El teclado escucha solo en el contenedor del mapa: sin foco no hay captura de flechas (SPEC 6.1).
     input: { keyboard: { target: parent } },
     physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 }, debug: false } },
@@ -58,6 +65,15 @@ export function createGame(parent: HTMLElement, input: Omit<GameDeps, "celebrate
     }
   });
   game.events.once(Phaser.Core.Events.DESTROY, off);
+
+  // El contenedor cambia de tamaño (ventana, giro del móvil, barra del navegador): el lienzo interno lo sigue a la misma densidad.
+  // Phaser emite entonces su evento RESIZE, que recalcula el encuadre de la cámara.
+  const observer = new ResizeObserver(() => {
+    const next = canvasSizeFor(cssSize(), renderScale);
+    if (next.width !== game.scale.width || next.height !== game.scale.height) game.scale.resize(next.width, next.height);
+  });
+  observer.observe(parent);
+  game.events.once(Phaser.Core.Events.DESTROY, () => observer.disconnect());
 
   // Los efectos de sonido usan el contexto de audio del juego: se conectan cuando arranca y se sueltan al destruirlo (con sus voces y su caché).
   const sfx = deps.sfx;

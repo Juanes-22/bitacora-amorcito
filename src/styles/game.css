@@ -27,7 +27,8 @@ body,
   inset: 0;
 }
 
-/* Contenedor del canvas: dimensiones explícitas; Phaser (Scale.RESIZE) lo llena. */
+/* Contenedor del canvas: dimensiones explícitas. El lienzo se dibuja a la densidad de la pantalla (createGame) y se muestra
+   ocupando el contenedor entero (ver `.game-host canvas`). */
 .game-host {
   position: absolute;
   inset: 0;
@@ -40,8 +41,12 @@ body,
 }
 .game-host canvas {
   display: block;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  /* Su tamaño interno es el del contenedor por la densidad de la pantalla; en pantalla ocupa el contenedor exacto (Phaser
+     redondea a la baja su estilo y dejaría una franja de un píxel). */
+  width: 100% !important;
+  height: 100% !important;
+  /* Sin `image-rendering: pixelated`: el navegador solo escala el lienzo cuando la pantalla supera la densidad máxima (p. ej.
+     3× en un iPhone → 1,5×), y ahí escalar por bloques desiguales dentaría la letra; el suavizado normal se ve mejor. */
 }
 
 /* Barra de carga del mapa: se ve mientras llega lo esencial de la zona (por encima del mapa, debajo de la interfaz). */

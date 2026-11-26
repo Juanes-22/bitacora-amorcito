@@ -2,7 +2,7 @@
 // Uso: npm run test:e2e
 import { configJson, harness, SPOT_A, stationSpot } from "./helpers.mjs";
 
-const { open, check, finish } = await harness();
+const { open, check, finish, browser } = await harness();
 
 const SIZES = [
   ["móvil 390×844", 390, 844], ["móvil pequeño 320×568", 320, 568], ["móvil apaisado 844×390", 844, 390],
@@ -90,6 +90,56 @@ try {
     check(`el texto de lectura crece con la pantalla (${metrics[0].font.toFixed(1)} px → ${metrics[1].font.toFixed(1)} px) y la ventana cabe`, metrics[1].font / metrics[0].font >= 1.3 && metrics[0].fits && metrics[1].fits, JSON.stringify(metrics));
     await small.close();
     await big.close();
+  }
+  // ---- Densidad de la pantalla: el mapa se dibuja a la densidad real (hasta 2×) y se ve nítido (SPEC 6.3, AC-100) ----------
+  {
+    const measure = async (t) => t.page.evaluate(() => {
+      const g = window.__PHASER_GAME__; const s = g.scene.getScene("ExplorationScene"); const c = s.cameras.main;
+      const canvas = document.querySelector(".game-host canvas");
+      const texts = s.children.list.filter((o) => o.type === "Text");
+      return {
+        internal: [canvas.width, canvas.height], css: [canvas.clientWidth, canvas.clientHeight], host: [canvas.parentElement.clientWidth, canvas.parentElement.clientHeight],
+        zoom: c.zoom, renderScale: 1 / g.scale.zoom, view: [c.worldView.x, c.worldView.y, c.worldView.width, c.worldView.height],
+        textsSharp: texts.length > 0 && texts.every((x) => Math.abs(x.style.resolution - c.zoom * Math.abs(x.scaleX)) < 0.02),
+      };
+    });
+    const at = async (dsf) => {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: dsf });
+      const t = await open({ context });
+      await t.start();
+      await t.place(...SPOT_A);
+      await t.page.waitForTimeout(500);
+      return { t, m: await measure(t) };
+    };
+    const one = await at(1);
+    await one.t.close();
+    for (const dsf of [2, 3]) {
+      const { t, m } = await at(dsf);
+      const r = Math.min(2, dsf);
+      check(`AC-100 (densidad ${dsf}): el lienzo interno mide el contenedor por ${r} y en pantalla ocupa el contenedor exacto`, m.renderScale === r && m.internal[0] === Math.round(m.host[0] * r) && m.internal[1] === Math.round(m.host[1] * r) && m.css[0] === m.host[0] && m.css[1] === m.host[1], JSON.stringify(m));
+      check(`AC-100 (densidad ${dsf}): se ve la misma parte del mundo que a densidad 1, con el zoom real multiplicado por ${r}`, Math.abs(m.zoom - one.m.zoom * r) < 0.011 && m.view.every((v, i) => Math.abs(v - one.m.view[i]) < 1), JSON.stringify({ m: m.view, one: one.m.view, zoom: m.zoom, zoom1: one.m.zoom }));
+      check(`AC-100 (densidad ${dsf}): los textos del mapa (letreros, números, estados) se rasterizan al zoom real`, m.textsSharp, JSON.stringify(m));
+      // Un clic en el mapa sigue llevando a Vanessa al punto exacto: las coordenadas de la pantalla se convierten bien.
+      await t.place(330, 990); // tramo abierto del camino (el mismo de la E2E de móvil)
+      await t.page.waitForTimeout(300);
+      const goal = [200, 980];
+      const p = await t.page.evaluate(([wx, wy]) => {
+        const s = window.__PHASER_GAME__.scene.getScene("ExplorationScene"); const c = s.cameras.main; const k = c.zoom * s.scale.zoom;
+        const r = document.querySelector(".game-host canvas").getBoundingClientRect();
+        return { x: r.left + (wx - c.worldView.x) * k, y: r.top + (wy - c.worldView.y) * k };
+      }, goal);
+      await t.page.mouse.click(p.x, p.y);
+      await t.page.waitForTimeout(300);
+      for (let i = 0; i < 40; i++) {
+        const s = await t.scene();
+        if (Math.hypot(...s.vel) === 0) break;
+        await t.page.waitForTimeout(150);
+      }
+      const end = (await t.scene()).pos;
+      check(`AC-100 (densidad ${dsf}): un clic en el mapa lleva a Vanessa al punto exacto (a menos de 6 px)`, Math.hypot(end.x - goal[0], end.y - goal[1]) < 6, JSON.stringify({ end, goal }));
+      check(`AC-100 (densidad ${dsf}): sin errores de consola`, t.errors.length === 0, t.errors.join(" | "));
+      await t.close();
+    }
   }
 } catch (error) {
   check(`excepción no controlada: ${String(error?.message ?? error).split("\n")[0]}`, false);

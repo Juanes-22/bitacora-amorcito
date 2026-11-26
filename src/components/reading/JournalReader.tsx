@@ -36,6 +36,25 @@ export function JournalReader({ reading, actions }: { reading: Reading; actions:
     dialog.current?.focus();
   }, []);
 
+  // Al cambiar de sección el texto empieza desde arriba: el artículo vuelve a su inicio y, si se desplaza toda la ventana (móvil, pantallas
+  // bajas) y ya se habían dejado atrás las pestañas, vuelven a quedar a la vista.
+  const article = useRef<HTMLDivElement>(null);
+  const tabsRow = useRef<HTMLDivElement>(null);
+  const firstSection = useRef(true);
+  useEffect(() => {
+    if (firstSection.current) {
+      firstSection.current = false;
+      return;
+    }
+    if (article.current) article.current.scrollTop = 0;
+    const root = dialog.current;
+    const tabsEl = tabsRow.current;
+    if (root && tabsEl) {
+      const top = tabsEl.offsetTop - 8;
+      if (root.scrollTop > top) root.scrollTop = Math.max(0, top);
+    }
+  }, [reading.active]);
+
   const learning = config.learnings[reading.learningId];
   const entry = currentEntry(state, config, reading.learningId);
   const completed = isEntryCompleted(entry, learning);
@@ -143,7 +162,7 @@ export function JournalReader({ reading, actions }: { reading: Reading; actions:
           <p className="jp-subtitle">{renderTemplate(t.readerSubtitleTemplate, { number, zone })}</p>
         </header>
 
-        <div className="jp-tabs">
+        <div className="jp-tabs" ref={tabsRow}>
           <div className="jp-tablist" role="tablist" aria-label={t.sectionsLabel}>
           {tabs.map((tab) => {
             const selected = tab.id === active;
@@ -182,7 +201,7 @@ export function JournalReader({ reading, actions }: { reading: Reading; actions:
         </div>
 
         <div className="jp-reader-body">
-          <div id={panelId} className="jp-article" role="tabpanel" aria-labelledby={tabId(active)} tabIndex={0}>
+          <div id={panelId} ref={article} className="jp-article" role="tabpanel" aria-labelledby={tabId(active)} tabIndex={0}>
             <ContentRenderer blocks={learning.sections[active]} />
           </div>
           <aside className="jp-sidebar">

@@ -46,12 +46,22 @@ export function JournalIndex({ onOpen, onClose }: Props) {
   const progress = renderTemplate(t.progressTemplate, { completed, total });
   const nextId = config.route.find((id) => stations[id] === "available");
 
-  // El foco inicial va a la acción que continúa el recorrido (el aprendizaje siguiente) o, si no hay, a la primera.
+  // El foco inicial va a la acción que continúa el recorrido (el aprendizaje siguiente) o, si no hay, a la de la primera tarjeta; nunca al
+  // botón de cerrar (con todo completado, su anillo de foco aparecía nada más abrir).
   useEffect(() => {
     const root = dialog.current;
-    // En el móvil todo el índice se desplaza junto: el foco inicial no debe saltar a mitad de la lista y esconder la cabecera.
-    const phone = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 740px)").matches;
-    (root?.querySelector<HTMLElement>("[data-autofocus]") ?? root?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: phone });
+    // En el móvil y en pantallas bajas todo el índice se desplaza junto: el foco inicial no debe saltar a mitad de la lista y esconder la cabecera.
+    const scrollsWhole = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 740px), (max-height: 800px)").matches;
+    const target = root?.querySelector<HTMLElement>("[data-autofocus]") ?? root?.querySelector<HTMLElement>(".jp-card button") ?? root;
+    target?.focus({ preventScroll: true });
+    // Con la lista desplazándose por dentro, se muestra la zona de la tarjeta enfocada desde su encabezado (y no cortada por arriba).
+    const list = root?.querySelector<HTMLElement>(".jp-scroll");
+    const group = target?.closest<HTMLElement>(".jp-group");
+    if (!scrollsWhole && list && group && target) {
+      list.scrollTop = Math.max(0, group.offsetTop - list.offsetTop);
+      const card = target.closest<HTMLElement>(".jp-card");
+      if (card && card.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom) card.scrollIntoView({ block: "nearest" });
+    }
   }, []);
 
   const range = (ids: string[]) => {

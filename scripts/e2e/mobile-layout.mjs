@@ -120,6 +120,45 @@ try {
     check(`ML-12 (${tag}): sin errores de consola`, t.errors.length === 0 && all.errors.length === 0, [...t.errors, ...all.errors].join(" | "));
     await all.close();
   }
+  // ---- Pantallas bajas, enlaces sin subrayado, foco inicial y vuelta al inicio del texto (pulido de la Bitácora) ----------------------------
+  for (const vp of [{ width: 844, height: 390 }, { width: 1280, height: 720 }]) {
+    const tag = `${vp.width}×${vp.height}`;
+    const t = await open({ viewport: vp, seed: progress(configJson.route.length) });
+    await t.start();
+    await t.page.locator("button", { hasText: "Bitácora" }).first().click();
+    await t.page.waitForTimeout(500);
+    const focus = await t.page.evaluate(() => ({ onClose: document.activeElement?.classList.contains("jp-close"), inCard: !!document.activeElement?.closest(".jp-card") }));
+    check(`ML-19 (${tag}): con todo completado, el foco inicial del índice va a la primera tarjeta y no a la X de cerrar`, !focus.onClose && focus.inCard, JSON.stringify(focus));
+    await t.page.locator(".jp-card").first().getByRole("button").click();
+    await t.page.waitForTimeout(500);
+    const reader = await t.page.evaluate(() => {
+      const d = document.querySelector(".jp-dialog--reader");
+      d.scrollTop = d.scrollHeight;
+      const a = document.querySelector(".jp-article").getBoundingClientRect();
+      const f = document.querySelector(".jp-reader-footer").getBoundingClientRect();
+      const lines = [...document.querySelectorAll(".jp-article .block-paragraph")].some((p) => { const r = p.getBoundingClientRect(); return r.height > 0 && r.bottom > d.getBoundingClientRect().top && r.top < f.top; });
+      return { articleHeight: Math.round(a.height), footerInside: f.bottom <= innerHeight + 1, textVisible: lines };
+    });
+    check(`ML-20 (${tag}): el texto del lector tiene sitio (se ve al desplazar la ventana) y el pie sigue a la vista`, reader.articleHeight > 100 && reader.textVisible && reader.footerInside, JSON.stringify(reader));
+    const underlines = await t.page.evaluate(() => [".jp-back-link", ".jp-link"].map((sel) => getComputedStyle(document.querySelector(sel)).textDecorationLine));
+    check(`ML-21 (${tag}): «Bitácora de aprendizajes» y «Ver insignia» no van subrayados`, underlines.every((x) => x === "none"), JSON.stringify(underlines));
+    await t.page.locator(".jp-dialog--reader").evaluate((d) => { d.scrollTop = d.scrollHeight; });
+    await t.page.getByRole("tab").nth(1).click();
+    await t.page.waitForTimeout(300);
+    const top = await t.page.evaluate(() => { const d = document.querySelector(".jp-dialog--reader"); const tabs = document.querySelector(".jp-tabs").getBoundingClientRect(); return { tabsVisible: tabs.top >= d.getBoundingClientRect().top - 1, articleTop: document.querySelector(".jp-article").scrollTop }; });
+    check(`ML-22 (${tag}): al cambiar de sección el texto empieza desde arriba con las pestañas a la vista`, top.tabsVisible && top.articleTop === 0, JSON.stringify(top));
+    check(`ML-23 (${tag}): sin errores de consola`, t.errors.length === 0, t.errors.join(" | "));
+    await t.close();
+  }
+  {
+    const t = await open({ viewport: { width: 1280, height: 720 }, seed: progress(2) });
+    await t.start();
+    await t.page.getByRole("button", { name: "Insignias" }).click();
+    await t.page.waitForTimeout(500);
+    const reset = await t.page.evaluate(() => getComputedStyle(document.querySelector(".bpk-reset")).textDecorationLine);
+    check("ML-24: «Reiniciar recorrido» de la colección no va subrayado", reset === "none", reset);
+    await t.close();
+  }
 } catch (e) {
   check(`excepción no controlada: ${String(e?.stack ?? e).split("\n").slice(0, 2).join(" ")}`, false);
 } finally {

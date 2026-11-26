@@ -46,6 +46,22 @@ try {
     await t.close();
   }
 
+  // ---- Móvil apaisado: dos columnas con letra legible (la maqueta proporcional la dejaba en unos 9 px) ----
+  {
+    const t = await h.open({ viewport: { width: 844, height: 390 } });
+    await t.page.waitForTimeout(500);
+    const m = await t.page.evaluate(() => {
+      const px = (s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize);
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const cover = document.querySelector(".cover");
+      return { academic: px(".prs-academic"), intro: px(".prs-intro p"), copyRight: r(".prs-copy").right, heroLeft: r(".prs-hero").left, heroTop: r(".prs-hero").top, copyTop: r(".prs-copy").top, btnH: r(".prs-continue").height, hscroll: cover.scrollWidth > cover.clientWidth + 1 };
+    });
+    check("móvil apaisado 844×390: el texto se lee (≥ 15 px) en dos columnas, con Vanessa y Jerry a la derecha, sin desplazamiento horizontal y con el botón de ≥ 40 px", m.academic >= 15 && m.intro >= 15 && m.copyRight <= m.heroLeft && m.heroTop < m.copyTop + 200 && m.btnH >= 40 && !m.hscroll, JSON.stringify(m));
+    const axe = await t.axe();
+    check("móvil apaisado 844×390: sin violaciones de accesibilidad (axe)", axe.length === 0, axe.join(" | "));
+    await t.close();
+  }
+
   // ---- Contenido y comportamiento ----
   {
     const t = await h.open();

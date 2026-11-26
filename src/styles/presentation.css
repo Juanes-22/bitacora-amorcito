@@ -23,23 +23,25 @@
 .prs-title h1 { margin: 0; font-size: 6.154cqw; line-height: 1.08; font-weight: 800; letter-spacing: .01cqw; }
 .prs-subtitle { margin: .192cqw 0 0; font-size: 2.692cqw; font-weight: 700; line-height: 1.15; }
 
-.prs-copy { position: absolute; left: 7.019cqw; top: 15.865cqw; width: 43.654cqw; }
+/* Ritmo vertical: la columna de texto arranca a la altura de la ilustración y termina con aire antes del botón (antes lo rozaba). */
+.prs-copy { position: absolute; left: 7.019cqw; top: 15.1cqw; width: 42.5cqw; }
 .prs-label { display: flex; align-items: center; gap: 1.25cqw; margin: 0; font-size: 1.827cqw; font-weight: 700; color: #a47649; line-height: 2.692cqw; }
 .prs-label img { width: 2.885cqw; height: 2.885cqw; object-fit: contain; }
-.prs-subject { margin: .577cqw 0 1.154cqw; font-size: 2.692cqw; line-height: 1.12; font-weight: 700; }
+.prs-subject { margin: .577cqw 0 .962cqw; font-size: 2.692cqw; line-height: 1.12; font-weight: 700; }
 .prs-divider { display: block; width: 42.5cqw; height: 2.308cqw; object-fit: fill; margin: 0 0 .481cqw; }
 .prs-name { margin: .192cqw 0 .288cqw; font-size: 2.981cqw; line-height: 1.3; font-weight: 700; }
 .prs-academic { margin: 0; padding: 0; list-style: none; font-size: 2.115cqw; line-height: 1.4; letter-spacing: .01cqw; }
 /* El kit compone la frase y el texto de bienvenida en la misma sans-serif que el resto del panel (no en serifa). */
-.prs-intro { position: relative; margin: 3.269cqw 0 0; font-family: var(--font-ui); font-size: 2.019cqw; line-height: 1.27; }
+.prs-intro { position: relative; margin: 2.5cqw 0 0; font-family: var(--font-ui); font-size: 2.019cqw; line-height: 1.27; }
 .prs-intro strong { display: block; padding-left: 4.615cqw; font-size: 2.212cqw; margin-bottom: .577cqw; line-height: 1.45; white-space: nowrap; }
 .prs-intro img { position: absolute; left: 0; top: -.577cqw; width: 3.558cqw; height: 3.75cqw; object-fit: contain; }
 .prs-intro p { margin: 0; }
 .prs-note { margin: 1cqw 0 0; }
 
-.prs-hero { position: absolute; left: 51.731cqw; top: 15.865cqw; width: 44.038cqw; height: 39.423cqw; object-fit: contain; }
+/* La ilustración deja a su derecha el mismo margen que el texto a su izquierda. */
+.prs-hero { position: absolute; left: 51cqw; top: 15.1cqw; width: 43.2cqw; height: 38.67cqw; object-fit: contain; }
 
-.prs-footer { position: absolute; left: 50%; bottom: 3.654cqw; transform: translateX(-50%); display: flex; align-items: center; gap: 1.635cqw; }
+.prs-footer { position: absolute; left: 50%; bottom: 2.75cqw; transform: translateX(-50%); display: flex; align-items: center; gap: 1.635cqw; }
 .prs-leaf { width: 4.423cqw; height: 4.423cqw; object-fit: contain; }
 .prs-leaf--right { transform: scaleX(-1); }
 .prs-continue {
@@ -77,4 +79,34 @@
   .prs-continue { width: calc(100% - 3.4375rem); max-width: 25.75rem; height: 4rem; font: 700 1.125rem var(--font-ui); padding: .5rem .25rem; gap: .3125rem; text-shadow: 0 .125rem .0625rem #225a42; }
   .prs-chevron { font-size: 1.625rem; }
   .prs-leaf { width: 1.5625rem; height: 2.1875rem; }
+}
+
+/* Móvil apaisado y pantallas muy bajas: la maqueta proporcional dejaba la letra en unos 9 px. Pasa a dos columnas con medidas en `rem`
+   (texto a la izquierda, Vanessa y Jerry a la derecha, el botón debajo) y la portada se desplaza si no cabe. */
+@media (max-height: 520px) and (min-width: 801px) {
+  .prs-cover { padding: 2.375rem 1rem 1rem; }
+  .prs-panel {
+    width: 100%; max-width: 54rem; aspect-ratio: auto; height: auto; margin: 0 auto auto; container-type: normal;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr); align-items: center; column-gap: 1.75rem; padding: 6.25rem 2.75rem 1.75rem;
+  }
+  .prs-frame { border-width: 2.5rem; border-image-width: 2.5rem; }
+  .prs-title { width: min(34rem, calc(100% - 2rem)); height: 7.875rem; top: -1.5rem; padding: 1.25rem 3.5rem 1rem; }
+  .prs-title h1 { font-size: 2.5rem; }
+  .prs-subtitle { margin-top: .125rem; font-size: 1.0625rem; }
+  .prs-copy { position: static; width: auto; }
+  .prs-label { font-size: .875rem; gap: .625rem; line-height: 1.5rem; }
+  .prs-label img { width: 1.5rem; height: 1.5rem; }
+  .prs-subject { font-size: 1.25rem; line-height: 1.2; margin: .25rem 0 .5rem; }
+  .prs-divider { width: 100%; height: 1.25rem; margin: 0 0 .25rem; }
+  .prs-name { font-size: 1.375rem; margin: .125rem 0 .125rem; }
+  .prs-academic { font-size: 1rem; line-height: 1.45; }
+  .prs-intro { margin-top: 1.125rem; font-size: 1rem; line-height: 1.4; }
+  .prs-intro strong { font-size: 1.0625rem; padding-left: 2.125rem; white-space: normal; margin-bottom: .25rem; }
+  .prs-intro img { top: -.25rem; width: 1.625rem; height: 1.75rem; }
+  .prs-note { margin-top: .625rem; }
+  .prs-hero { position: static; display: block; width: 100%; height: auto; max-height: 18rem; }
+  .prs-footer { grid-column: 1 / -1; position: static; transform: none; justify-content: center; gap: .5rem; margin-top: 1.25rem; }
+  .prs-continue { width: min(24rem, 100%); height: 3.75rem; font: 700 1.125rem var(--font-ui); padding: .5rem .25rem; gap: .3125rem; text-shadow: 0 .125rem .0625rem #225a42; }
+  .prs-chevron { font-size: 1.625rem; }
+  .prs-leaf { width: 1.75rem; height: 2.25rem; }
 }

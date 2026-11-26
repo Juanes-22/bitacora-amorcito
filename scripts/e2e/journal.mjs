@@ -38,8 +38,8 @@ try {
     await t.start();
     await openIndex(t);
     const text = await dialogText(t);
-    check("K1 el índice es un diálogo con título, subtítulo, los dos grupos por zona y «1 de 6 completados»", text.includes("Bitácora de aprendizajes") && text.includes("Lo vivido, lo aprendido y lo descubierto.") && text.includes("Pradera del cerezo") && text.includes("Jardín del pabellón") && text.includes("1 de 6 completados"), text.slice(0, 200));
-    check("K2 seis tarjetas con ilustración, estado en texto (Completado, Disponible con «Siguiente», Por descubrir) y su acción", (await t.page.locator(".jp-card").count()) === 6 && text.includes("Completado") && text.includes("Disponible") && text.includes("Volver a leer") && text.includes("Completa el aprendizaje 2") && (await t.page.locator(".jp-ribbon").count()) === 1);
+    check("K1 el índice es un diálogo con título, subtítulo, los dos grupos por zona y «1 de 7 completados»", text.includes("Bitácora de aprendizajes") && text.includes("Lo vivido, lo aprendido y lo descubierto.") && text.includes("Pradera del cerezo") && text.includes("Jardín del pabellón") && text.includes("1 de 7 completados"), text.slice(0, 200));
+    check("K2 siete tarjetas (la del borrador, sin ilustración), estado en texto (Completado, Disponible con «Siguiente», Por descubrir) y su acción", (await t.page.locator(".jp-card").count()) === 7 && text.includes("Completado") && text.includes("Disponible") && text.includes("Volver a leer") && text.includes("Completa el aprendizaje 2") && (await t.page.locator(".jp-ribbon").count()) === 1);
     check("K3 el foco inicial está en la acción del siguiente aprendizaje (dentro del diálogo)", await t.page.evaluate(() => document.activeElement?.closest(".jp-dialog") !== null && /Explorar/.test(document.activeElement?.textContent ?? "")));
     const axe = await t.axe();
     check("K4 el índice no tiene violaciones de accesibilidad (axe)", axe.length === 0, axe.join(" | "));
@@ -63,7 +63,7 @@ try {
     check("L0 lejos de la estación, «Explorar» muestra el aviso con el título y la zona y NO abre la lectura ni marca nada", away.includes("Para explorar «La plastilina casera» ve a su estación en Pradera del cerezo") && (await t.page.locator(".jp-dialog--reader").count()) === 0 && (await t.page.locator("[role=tab]").count()) === 0 && (await stored(t)).entries["apr-b"].readSectionIds.length === 0, away.slice(0, 200));
     await t.page.locator("[role=dialog] >> text=Cerrar").first().click();
     await t.page.waitForSelector(".jp-dialog:not(.jp-dialog--reader)");
-    check("L0b al cerrar el aviso se vuelve al índice", (await dialogText(t)).includes("1 de 6 completados"));
+    check("L0b al cerrar el aviso se vuelve al índice", (await dialogText(t)).includes("1 de 7 completados"));
     await t.page.keyboard.press("Escape");
     await t.page.waitForTimeout(250);
     await atStation(t, "apr-b");
@@ -104,7 +104,7 @@ try {
     await t.page.click("[role=dialog] >> text=Cerrar");
     await t.page.waitForTimeout(800);
     const log = await t.log();
-    check("L8 la celebración se reproduce una sola vez y la cabecera dice «2 de 6 aprendizajes»", log.filter((e) => e[0] === "app:celebrate").length === 1 && (await t.page.locator(".hud").innerText()).includes("2 de 6"), JSON.stringify(log.filter((e) => e[0] === "app:celebrate")));
+    check("L8 la celebración se reproduce una sola vez y la cabecera dice «2 de 7 aprendizajes»", log.filter((e) => e[0] === "app:celebrate").length === 1 && (await t.page.locator(".hud").innerText()).includes("2 de 7"), JSON.stringify(log.filter((e) => e[0] === "app:celebrate")));
     check("L9 sin errores de consola en la lectura", t.errors.length === 0, t.errors.join(" | "));
     await t.close();
   }
@@ -127,7 +127,7 @@ try {
     check("M3 el pie recorre las secciones («Ver reflexión», «Ver lo vivido») y termina en «Volver a la bitácora»", second && (await primary.innerText()).includes("Volver a la bitácora"));
     await primary.click();
     await t.page.waitForSelector(".jp-dialog:not(.jp-dialog--reader)");
-    check("M4 «Volver a la bitácora» regresa al índice sin marcar ni conceder nada", (await dialogText(t)).includes("1 de 6 completados") && (await stored(t)).entries["apr-b"].readSectionIds.length === 0);
+    check("M4 «Volver a la bitácora» regresa al índice sin marcar ni conceder nada", (await dialogText(t)).includes("1 de 7 completados") && (await stored(t)).entries["apr-b"].readSectionIds.length === 0);
     await t.page.getByRole("button", { name: /Volver a leer: .*Las plantas/ }).click();
     await t.page.waitForSelector(".jp-dialog--reader");
     await t.page.getByRole("button", { name: /Ver insignia/ }).click();

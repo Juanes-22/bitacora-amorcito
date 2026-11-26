@@ -1687,6 +1687,40 @@
                  "width":176.64,
                  "x":1147.68,
                  "y":528.16
+                },
+                {
+                 "gid":32,
+                 "height":147.2,
+                 "id":298,
+                 "name":"apr-g · El Parque de la Conservación",
+                 "opacity":1,
+                 "properties":[
+                        {
+                         "name":"interactionOffsetX",
+                         "type":"int",
+                         "value":52
+                        },
+                        {
+                         "name":"interactionOffsetY",
+                         "type":"int",
+                         "value":62
+                        },
+                        {
+                         "name":"interactionRadius",
+                         "type":"int",
+                         "value":70
+                        },
+                        {
+                         "name":"learningId",
+                         "type":"string",
+                         "value":"apr-g"
+                        }],
+                 "rotation":0,
+                 "type":"Station",
+                 "visible":true,
+                 "width":176.64,
+                 "x":802.68,
+                 "y":362.16
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -4956,7 +4990,7 @@
          "y":0
         }],
  "nextlayerid":12,
- "nextobjectid":298,
+ "nextobjectid":299,
  "orientation":"orthogonal",
  "properties":[
         {

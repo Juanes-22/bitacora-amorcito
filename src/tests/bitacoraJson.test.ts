@@ -35,8 +35,8 @@ describe("public/config/bitacora.json (configuración inicial)", () => {
     });
   });
 
-  it("define seis aprendizajes en dos zonas, con el orden solo en route", () => {
-    expect(c.route).toHaveLength(6);
+  it("define siete aprendizajes en dos zonas, con el orden solo en route", () => {
+    expect(c.route).toHaveLength(7);
     expect(new Set(c.route.map((id) => c.placements[id].zoneId))).toEqual(new Set(["zona-a", "zona-b"]));
     expect(Object.keys(c.maps)).toHaveLength(2);
     // `enabled` es del contrato de los emisores de sonido (apagar uno sin borrarlo), no de la ruta: se revisa fuera de `sounds`.
@@ -46,15 +46,16 @@ describe("public/config/bitacora.json (configuración inicial)", () => {
     }
   });
 
-  it("usa 100 XP por estación: 600 XP en total", () => {
-    expect(c.route.map((id) => c.badges[c.learnings[id].badgeId].xp).reduce((a, b) => a + b, 0)).toBe(600);
+  it("usa 100 XP por estación: 700 XP en total", () => {
+    expect(c.route.map((id) => c.badges[c.learnings[id].badgeId].xp).reduce((a, b) => a + b, 0)).toBe(700);
   });
 
-  it("carga los seis aprendizajes de Vanessa, revisados y aprobados por ella: modo final con todos en `ready`", () => {
+  it("carga los siete aprendizajes de Vanessa, revisados y aprobados por ella: modo final con todos en `ready`", () => {
     expect(c.mode).toBe("final");
     expect(c.route.map((id) => c.learnings[id].title)).toEqual([
       "Las plantas y las semillas", "La plastilina casera", "El museo y la taxidermia",
       "Pingüinos: cómo se adaptan los seres vivos", "La Tierra y sus movimientos", "Plantas: su origen",
+      "El Parque de la Conservación",
     ]);
     for (const id of c.route) {
       const l = c.learnings[id];
@@ -67,6 +68,22 @@ describe("public/config/bitacora.json (configuración inicial)", () => {
       expect(JSON.stringify(l.sections), id).not.toContain("Contenido de demostración");
     }
     expect(c.editorNotes).toContain("PROVISIONALES"); // la geometría sigue marcada como provisional hasta que la autora la confirme
+  });
+
+  it("el Parque de la Conservación tiene sus tres ventanas escritas a partir del relato de Vanessa y aprobadas (SPEC 9)", () => {
+    const l = c.learnings["apr-g"];
+    expect(l.editorialStatus).toBe("ready");
+    expect(l.topic).toBe("Diversidad de animales y su cuidado");
+    expect(l.keywords).toEqual(["Parque de la Conservación", "Especies animales", "Observación"]);
+    expect(l.illustrationAssetId).toBe("ui.journal-panel.learning-conservation-park");
+    expect(c.placements["apr-g"].zoneId).toBe("zona-b");
+    expect(Object.keys(l.sections).sort()).toEqual(["learning", "lived", "reflection"]);
+    for (const blocks of Object.values(l.sections)) {
+      expect(blocks.length).toBeGreaterThan(0);
+      for (const b of blocks) expect(b.type === "paragraph" && b.text.trim().length > 20 && !b.text.includes("**") && !b.text.includes("Texto provisional")).toBe(true);
+    }
+    expect(JSON.stringify(l.sections)).toContain("oso hormiguero");
+    expect(c.badges[l.badgeId]).toMatchObject({ title: "Respetar su naturaleza", assetId: "ui.badge.parque-conservacion", xp: 100, tone: "jade" });
   });
 
   it("cada aprendizaje tiene un título corto de letrero que cabe (hasta 40 caracteres)", () => {

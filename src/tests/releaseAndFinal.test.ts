@@ -27,7 +27,7 @@ describe("releaseBlockers (SPEC 10 y 16)", () => {
     expect(paths).toContain("mode");
     expect(paths).toContain("learnings.apr-a.editorialStatus");
     expect(paths).toContain("editorNotes");
-    expect(paths.filter((p) => p.endsWith("editorialStatus"))).toHaveLength(6);
+    expect(paths.filter((p) => p.endsWith("editorialStatus"))).toHaveLength(7);
   });
 
   it("la reflexión final vacía no bloquea la entrega: solo se muestra si la autora la escribe", () => {

@@ -44,7 +44,7 @@ describe("loadApp", () => {
     const r = await loadApp({ ...BASE, fetcher: s.fetcher });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.config.route).toHaveLength(6);
+    expect(r.config.route).toHaveLength(7);
     expect(r.assets.url("ui.icon.xp-star")).toBe("http://localhost:5173/assets/ui/icons/xp-star.png");
     expect(r.urls.config).toBe("http://localhost:5173/config/bitacora.json");
     expect(r.urls.maps).toBe("http://localhost:5173/config/maps.json");
@@ -94,7 +94,7 @@ describe("loadApp", () => {
     const r = await loadApp({ ...BASE, fetcher: s.fetcher });
     expect(r.ok).toBe(false);
     if (r.ok || r.failure.stage !== "bitacora") throw new Error("se esperaba stage bitacora");
-    expect(r.failure.issues[0].path).toBe("route[6]");
+    expect(r.failure.issues[0].path).toBe("route[7]");
     expect("config" in r).toBe(false);
   });
 

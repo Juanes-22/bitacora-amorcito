@@ -91,13 +91,13 @@ try {
   {
     const t = await open({ seed: { [KEY]: "{esto no es json" } });
     await t.start();
-    check("AC-09: un guardado corrupto no rompe la aplicación: se empieza de cero", (await t.page.locator("canvas:not(.hud__portrait canvas)").count()) === 1 && /0 de 6/.test(await t.page.locator(".hud").innerText()));
+    check("AC-09: un guardado corrupto no rompe la aplicación: se empieza de cero", (await t.page.locator("canvas:not(.hud__portrait canvas)").count()) === 1 && /0 de 7/.test(await t.page.locator(".hud").innerText()));
     await t.close();
   }
   {
     const t = await open({ seed: { [KEY]: JSON.stringify({ schemaVersion: 3, contentSetId: "otra-bitacora", mode: "demo", currentZoneId: "zona-a", player: { x: 1, y: 1 }, checkpoints: {}, entries: {} }) } });
     await t.start();
-    check("AC-09: un guardado de otro contenido no se aplica", (await t.page.locator("canvas:not(.hud__portrait canvas)").count()) === 1 && /0 de 6/.test(await t.page.locator(".hud").innerText()));
+    check("AC-09: un guardado de otro contenido no se aplica", (await t.page.locator("canvas:not(.hud__portrait canvas)").count()) === 1 && /0 de 7/.test(await t.page.locator(".hud").innerText()));
     await t.close();
   }
   {

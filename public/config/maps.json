@@ -36,6 +36,12 @@
       "position": {"x": 1236, "y": 668},
       "interactionOffset": {"x": 0, "y": 25},
       "interactionRadius": 70
+    },
+    "apr-g": {
+      "zoneId": "zona-b",
+      "position": {"x": 891, "y": 502},
+      "interactionOffset": {"x": 52, "y": 62},
+      "interactionRadius": 70
     }
   },
   "maps": {

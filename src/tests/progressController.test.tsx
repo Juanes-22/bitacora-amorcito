@@ -69,7 +69,7 @@ describe("useProgressController", () => {
 
   it("al montar entrega la instantánea completa y los bloqueos aunque la escena arrancara antes", () => {
     setup();
-    expect(log.sync.at(-1)?.stations).toEqual({ "apr-a": "available", "apr-b": "locked", "apr-c": "locked", "apr-d": "locked", "apr-e": "locked", "apr-f": "locked" });
+    expect(log.sync.at(-1)?.stations).toEqual({ "apr-a": "available", "apr-b": "locked", "apr-c": "locked", "apr-d": "locked", "apr-e": "locked", "apr-f": "locked", "apr-g": "locked" });
     expect(log.controls.at(-1)).toEqual([]);
   });
 

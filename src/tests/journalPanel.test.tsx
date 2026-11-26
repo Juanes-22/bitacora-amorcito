@@ -54,19 +54,21 @@ describe("JournalIndex: la Bitácora de aprendizajes", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Bitácora de aprendizajes" })).toBeTruthy();
     expect(dialog.textContent).toContain("Lo vivido, lo aprendido y lo descubierto.");
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Pradera del cerezo", "Jardín del pabellón"]);
-    expect([...document.querySelectorAll(".jp-zone small")].map((s) => s.textContent)).toEqual(["Aprendizajes 1 – 3", "Aprendizajes 4 – 6"]);
-    expect(cards()).toHaveLength(6);
-    expect(cards().map((c) => c.querySelector(".jp-number")?.textContent)).toEqual(["01", "02", "03", "04", "05", "06"]);
+    expect([...document.querySelectorAll(".jp-zone small")].map((s) => s.textContent)).toEqual(["Aprendizajes 1 – 3", "Aprendizajes 4 – 7"]);
+    expect(cards()).toHaveLength(7);
+    expect(cards().map((c) => c.querySelector(".jp-number")?.textContent)).toEqual(["01", "02", "03", "04", "05", "06", "07"]);
     expect(cards().map((c) => c.querySelector("h3")?.textContent)).toEqual(base.route.map((id) => base.learnings[id].title));
   });
 
   it("cada tarjeta muestra su ilustración del kit (decorativa) y el título; sin texto horneado en las imágenes", () => {
     show(base, makeStore(base));
-    for (const c of cards()) {
+    // El borrador del Parque de la Conservación aún no tiene ilustración: su tarjeta va sin imagen.
+    cards().forEach((c, i) => {
       const img = c.querySelector<HTMLImageElement>(".jp-card-illustration");
+      if (!base.learnings[base.route[i]].illustrationAssetId) return void expect(img).toBeNull();
       expect(img?.getAttribute("src")).toContain("/ui/journal-panel/illustrations/");
       expect(img?.getAttribute("alt")).toBe("");
-    }
+    });
   });
 
   it("el estado se dice con texto: completado, disponible (con la cinta «Siguiente») y por descubrir con su requisito", () => {
@@ -90,11 +92,11 @@ describe("JournalIndex: la Bitácora de aprendizajes", () => {
     complete(store, "apr-a");
     complete(store, "apr-b");
     show(base, store);
-    const progress = screen.getByRole("img", { name: "2 de 6 completados" });
-    expect(progress.textContent).toContain("2 de 6 completados");
+    const progress = screen.getByRole("img", { name: "2 de 7 completados" });
+    expect(progress.textContent).toContain("2 de 7 completados");
     const segments = [...progress.querySelectorAll<HTMLImageElement>(".jp-segment")];
-    expect(segments).toHaveLength(6);
-    expect(segments.map((s) => s.src.includes("progress-filled"))).toEqual([true, true, false, false, false, false]);
+    expect(segments).toHaveLength(7);
+    expect(segments.map((s) => s.src.includes("progress-filled"))).toEqual([true, true, false, false, false, false, false]);
   });
 
   it("abrir una tarjeta llama a onOpen con su ID: también la bloqueada (su mensaje lo decide el controlador) y la completada", () => {
@@ -132,7 +134,7 @@ describe("JournalIndex: la Bitácora de aprendizajes", () => {
     c.ui.journalPanel!.labels.progressTemplate = "{completed}/{total} listos";
     show(c, makeStore(c));
     expect(screen.getByRole("heading", { level: 1, name: "Mi diario" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "0/6 listos" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "0/7 listos" })).toBeTruthy();
   });
 
   it("una zona sin icono configurado o sin ilustración de un aprendizaje no rompe nada", () => {
@@ -140,7 +142,7 @@ describe("JournalIndex: la Bitácora de aprendizajes", () => {
     delete c.ui.journalPanel!.zoneIcons;
     delete c.learnings["apr-a"].illustrationAssetId;
     show(c, makeStore(c));
-    expect(cards()).toHaveLength(6);
+    expect(cards()).toHaveLength(7);
     expect(cards()[0].querySelector(".jp-card-illustration")).toBeNull();
     expect(document.querySelector(".jp-zone img")).toBeNull();
   });

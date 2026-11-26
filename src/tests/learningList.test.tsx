@@ -39,11 +39,11 @@ function mount(edit?: (c: BitacoraConfig) => void) {
 }
 
 describe("LearningList (AC-11)", () => {
-  it("es un diálogo modal con el título «Bitácora de aprendizajes» y una lista ordenada de los seis aprendizajes", () => {
+  it("es un diálogo modal con el título «Bitácora de aprendizajes» y una lista ordenada de los siete aprendizajes", () => {
     mount();
     const dialog = screen.getByRole("dialog", { name: base.ui.labels.index });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(within(dialog).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(7);
     expect(within(dialog).getByRole("list").tagName).toBe("OL");
   });
 

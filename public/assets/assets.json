@@ -3,7 +3,7 @@
   "project": "Bitácora Amorcito",
   "basePath": ".",
   "pathConvention": "Paths are relative to the directory containing this assets.json.",
-  "assetCount": 199,
+  "assetCount": 201,
   "categoryCounts": {
     "audio": 10,
     "backgrounds": 17,
@@ -12,7 +12,7 @@
     "effects": 18,
     "references": 2,
     "stations": 10,
-    "ui": 110
+    "ui": 112
   },
   "assets": {
     "background.complete.garden": {
@@ -5993,6 +5993,58 @@
       "sha256": "d40c7b7cfdadd8eea5df35ca0d239149bb554ef0153f7363e5d89beb3fd5b7cf",
       "originalPath": "scripts/tools/generate-test-sfx.ts",
       "durationSeconds": 0.55
+    },
+    "ui.badge.parque-conservacion": {
+      "path": "ui/badges/badge-parque-conservacion.png",
+      "type": "image",
+      "format": "png",
+      "category": "ui",
+      "label": "Insignia «Respetar su naturaleza»: una guacamaya roja, amarilla y azul en una rama, en una medalla verde",
+      "kind": "badge",
+      "width": 1024,
+      "height": 1024,
+      "hasAlphaChannel": true,
+      "transparent": true,
+      "sizeBytes": 1142825,
+      "sha256": "60a8f42a1b2700f1e611046daa1469d7900e81dccb6cb8ca98417ea343a1b5b7",
+      "originalPath": "imagen generada a partir de su descripción (JPG con fondo blanco)",
+      "contentBounds": {
+        "x": 12,
+        "y": 7,
+        "width": 1000,
+        "height": 997
+      },
+      "meaning": "Conocer de cerca animales de muchas especies y aprender que cuidarlos empieza por respetar su naturaleza.",
+      "recommendedDisplay": {
+        "width": 64,
+        "height": 64
+      }
+    },
+    "ui.journal-panel.learning-conservation-park": {
+      "path": "ui/journal-panel/illustrations/learning-conservation-park.png",
+      "type": "image",
+      "format": "png",
+      "category": "ui",
+      "label": "Panel de aprendizajes · ilustración: learning-conservation-park (oso hormiguero y guacamaya en la selva)",
+      "kind": "journal-panel-part",
+      "group": "illustrations",
+      "width": 1504,
+      "height": 704,
+      "hasAlphaChannel": true,
+      "transparent": true,
+      "sizeBytes": 2034548,
+      "sha256": "403e2d48b8aee18381b0682ef225b17ad2866fdecd5090edc3ed008892825560",
+      "originalPath": "imagen generada a partir de su descripción (JPG con fondo blanco)",
+      "contentBounds": {
+        "x": 11,
+        "y": 0,
+        "width": 1482,
+        "height": 699
+      },
+      "recommendedDisplay": {
+        "width": 238,
+        "height": 144
+      }
     }
   },
   "sourceDocuments": [
@@ -6297,6 +6349,8 @@
     "Añadidas las 11 piezas nuevas del panel de aprendizajes (kit bitacora-panel-aprendizajes): ver docs/source/journal-panel. Las piezas compartidas con el panel de insignias y las insignias del kit no se copian porque ya están en el proyecto. Las entradas anteriores no se modificaron.",
     "Añadida la insignia de Rocky (paquetes bitacora-insignias y bitacora-panel-insignias, versión 1.1.0): ver docs/source/badges y docs/source/badge-panel. Las entradas anteriores no se modificaron.",
     "Añadidas las 7 piezas de la presentación del kit bitacora-panel-presentacion (v2.0.0): ver docs/source/presentation. Las entradas anteriores no se modificaron.",
-    "Añadidos los sonidos de prueba del laboratorio de sonidos (scripts/tools/generate-test-sfx.ts): tonos y ruido sintetizados, no son sonidos definitivos. Las entradas anteriores no se modificaron."
+    "Añadidos los sonidos de prueba del laboratorio de sonidos (scripts/tools/generate-test-sfx.ts): tonos y ruido sintetizados, no son sonidos definitivos. Las entradas anteriores no se modificaron.",
+    "Añadida la insignia del Parque de la Conservación (scripts/tools/add-park-badge.ts): fondo blanco quitado con un relleno desde los bordes del JPG original (2.jpg, sha256 9ed8a7825ae50dcf3303126cbcdd46eb3833eea85eba3e7fe69cd85f0f8b7735). Las entradas anteriores no se modificaron.",
+    "Añadida la ilustración del Parque de la Conservación para la Bitácora de aprendizajes (scripts/tools/add-park-illustration.ts): fondo blanco quitado con un relleno desde los bordes y una franja suave de 24 px del JPG original (3.jpg, sha256 8295d5a61664bee115d03dd263d3e3420242776e6a2ef4250b47322aca7c1697). Las entradas anteriores no se modificaron."
   ]
 }

@@ -32,7 +32,7 @@ try {
     await t.page.waitForTimeout(500);
 
     const fit = await pillFits(t.page, ".jp-progress");
-    check(`ML-3 (${tag}): "2 de 6 completados" y sus cuadritos quedan dentro de la cápsula, sin pisar el borde`, fit.ok, JSON.stringify(fit));
+    check(`ML-3 (${tag}): "2 de 7 completados" y sus cuadritos quedan dentro de la cápsula, sin pisar el borde`, fit.ok, JSON.stringify(fit));
     check(`ML-4 (${tag}): el índice no se sale por los lados`, await noSideOverflow(t.page));
 
     const dlg = await t.page.evaluate(() => { const d = document.querySelector(".jp-dialog--index"); const s = document.querySelector(".jp-scroll"); return { scrolls: d.scrollHeight > d.clientHeight, innerScroll: getComputedStyle(s).overflowY, view: innerHeight }; });
@@ -64,13 +64,14 @@ try {
     const close = await box(t.page, ".bpk-header:not(.bpk-header--detail) .bpk-icon-button--close");
     check(`ML-9 (${tag}): en la colección el botón de cerrar queda arriba a la derecha, en la misma fila que el título`, close && title && close.y < title.b && close.r <= vp.width && close.x > title.x, JSON.stringify({ title, close }));
     const fit2 = await pillFits(t.page, ".bpk-progress");
-    check(`ML-10 (${tag}): la cápsula "n de 6 obtenidas" queda dentro de su borde`, fit2.ok, JSON.stringify(fit2));
+    check(`ML-10 (${tag}): la cápsula "n de 7 obtenidas" queda dentro de su borde`, fit2.ok, JSON.stringify(fit2));
     check(`ML-11 (${tag}): la colección no se sale por los lados`, await noSideOverflow(t.page));
     await t.page.screenshot({ path: `/tmp/ml-${vp.width}x${vp.height}-badges.png` });
     await t.close();
 
     // Detalle de una insignia (la de un aprendizaje y la secreta de Rocky): los botones de volver y cerrar son cuadrados y caben en la fila
-    const all = await open({ viewport: vp, seed: progress(6) });
+    // todo completado para que aparezca la insignia secreta de Rocky
+    const all = await open({ viewport: vp, seed: progress(configJson.route.length) });
     await all.start();
     await all.page.getByRole("button", { name: "Insignias" }).click();
     await all.page.waitForTimeout(500);

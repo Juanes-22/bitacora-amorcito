@@ -308,8 +308,8 @@ try {
     await t.start();
     await t.page.getByRole("button", { name: L.index }).click();
     await t.page.waitForTimeout(300);
-    check("AC-11: «Bitácora de aprendizajes» abre un diálogo con los seis aprendizajes y sus estados en texto", (await t.page.getByRole("dialog", { name: L.index }).count()) === 1 && (await t.page.locator(".learning-list__item").count()) === 6
-      && (await t.page.locator(".learning-list__state").allInnerTexts()).join() === [L.stateAvailable, ...Array(5).fill(L.stateLocked)].join());
+    check("AC-11: «Bitácora de aprendizajes» abre un diálogo con los siete aprendizajes y sus estados en texto", (await t.page.getByRole("dialog", { name: L.index }).count()) === 1 && (await t.page.locator(".learning-list__item").count()) === 7
+      && (await t.page.locator(".learning-list__state").allInnerTexts()).join() === [L.stateAvailable, ...Array(6).fill(L.stateLocked)].join());
     check("AC-17: con la lista abierta el mapa está detenido", (await reasons(t)).includes("overlay"));
     const before = (await t.scene()).pos;
     await t.page.keyboard.down("ArrowRight");
@@ -355,7 +355,7 @@ try {
     }
     const stored = JSON.parse((await t.stored())[KEY]);
     const done = configJson.route.filter((id) => stored.entries[id]?.completedAt);
-    check("AC-11: el recorrido de seis aprendizajes se completa solo con la lista, en orden y junto a cada estación", done.length === 6, JSON.stringify(done));
+    check("AC-11: el recorrido de siete aprendizajes se completa solo con la lista, en orden y junto a cada estación", done.length === 7, JSON.stringify(done));
     check("al terminar aparece la colección de cierre (como al hacerlo en el mapa)", (await t.page.getByRole("dialog", { name: L.completionTitle }).count()) === 1);
     await t.page.keyboard.press("Escape");
     await t.page.waitForTimeout(250);

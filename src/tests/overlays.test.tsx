@@ -123,7 +123,7 @@ describe("useProgressController: ventanas de insignias, cierre del recorrido y r
     final.learnings["apr-b"].editorialStatus = "ready";
     mem = new MemoryStorage();
     setup(final);
-    expect(log.sync.at(-1)?.pending).toEqual(["apr-a", "apr-c", "apr-d", "apr-e", "apr-f"]);
+    expect(log.sync.at(-1)?.pending).toEqual(["apr-a", "apr-c", "apr-d", "apr-e", "apr-f", "apr-g"]);
   });
 
   it("al recoger la ÚLTIMA insignia: celebra y, cuando la celebración ya terminó, abre el cierre con la colección", () => {
@@ -223,12 +223,12 @@ describe("BadgeCollection", () => {
   it("sin progreso lista las insignias del recorrido como «Por obtener» y no muestra la reflexión final", () => {
     show(base, makeStore(base));
     const items = screen.getAllByRole("listitem");
-    expect(items).toHaveLength(7); // los seis aprendizajes y la insignia de Jerry (se concede al terminar)
+    expect(items).toHaveLength(8); // los siete aprendizajes y la insignia de Jerry (se concede al terminar)
     expect(items.every((li) => li.textContent?.includes("Por obtener"))).toBe(true);
-    expect(items[6].textContent).toContain("Insignia especial: al completar el recorrido");
-    expect(within(items[6]).queryByRole("img")).toBeNull();
+    expect(items[7].textContent).toContain("Insignia especial: al completar el recorrido");
+    expect(within(items[7]).queryByRole("img")).toBeNull();
     expect(screen.getByRole("dialog").textContent).not.toContain("Rocky"); // la de Rocky es secreta: ni se nombra hasta terminar
-    expect(screen.getByRole("dialog").textContent).toContain("0 de 6 insignias · 0 / 600 XP · Nivel 0");
+    expect(screen.getByRole("dialog").textContent).toContain("0 de 7 insignias · 0 / 700 XP · Nivel 0");
     expect(screen.queryByText("Reflexión final")).toBeNull();
   });
 
@@ -244,7 +244,7 @@ describe("BadgeCollection", () => {
     const second = screen.getAllByRole("listitem")[1];
     expect(second.textContent).toContain("Aprendizaje 2: La plastilina casera");
     expect(within(second).queryByRole("img")).toBeNull(); // alt vacío: decorativa, el texto ya lo dice
-    expect(screen.getByRole("dialog").textContent).toContain("1 de 6 insignias · 100 / 600 XP · Nivel 1");
+    expect(screen.getByRole("dialog").textContent).toContain("1 de 7 insignias · 100 / 700 XP · Nivel 1");
   });
 
   it("solo aparecen las insignias de la ruta ACTIVA: los archivados no cuentan ni se muestran", () => {
@@ -356,7 +356,7 @@ describe("cabecera y portada en modo final", () => {
     const c = finalConfig();
     wrap(c, makeStore(c), <ProgressHUD />);
     const hud = screen.getByRole("region", { name: fullTitle(c.project) });
-    expect(hud.textContent).toContain("Recorrido en preparación: faltan 6 por aprobar");
+    expect(hud.textContent).toContain("Recorrido en preparación: faltan 7 por aprobar");
   });
 
   it("con todo aprobado desaparece el aviso y la cabecera no dice qué sigue (lo dice el letrero de la estación)", () => {
@@ -382,7 +382,7 @@ describe("cabecera y portada en modo final", () => {
     const c = finalConfig();
     c.ui.labels.demo = "Contenido de demostración";
     const { unmount } = wrap(c, makeStore(c), <Cover hasProgress={false} onStart={() => {}} />);
-    expect(screen.getByText("Recorrido en preparación: faltan 6 por aprobar")).toBeTruthy();
+    expect(screen.getByText("Recorrido en preparación: faltan 7 por aprobar")).toBeTruthy();
     expect(screen.queryByText("Contenido de demostración")).toBeNull();
     unmount();
     const demo = structuredClone(base);

@@ -38,7 +38,7 @@ const at = (issues: ConfigIssue[], path: string) => issues.filter((i) => i.path 
 
 describe("assets.json real", () => {
   it("es válido y conserva sus entradas originales sin migrar", () => {
-    expect(Object.keys(realManifest.assets)).toHaveLength(199);
+    expect(Object.keys(realManifest.assets)).toHaveLength(201);
     expect(realManifest.assets["ui.panel.cream.nine-slice"].nineSlice).toEqual({ top: 32, right: 32, bottom: 32, left: 32 });
     expect(realManifest.assets["character.vanessa-jerry.walk.poses-v4"].requiresFrameDefinition).toBe(true);
     expect(realManifest).not.toHaveProperty("animations");
@@ -737,8 +737,8 @@ describe("bitacora.json: insignias de los aprendizajes y de Jerry (AC-79)", () =
 
   it("cada aprendizaje tiene su insignia distinta con su arte del paquete y 100 XP; la de Jerry se concede al terminar y no suma", () => {
     const names = real.route.map((id) => real.badges[real.learnings[id].badgeId].title);
-    expect(names).toEqual(["Curiosidad que florece", "Crear juntas", "Mirar de cerca", "Cuidar la vida", "Imaginar para comprender", "Detenerse a descubrir"]);
-    expect(new Set(real.route.map((id) => real.learnings[id].badgeId)).size).toBe(6);
+    expect(names).toEqual(["Curiosidad que florece", "Crear juntas", "Mirar de cerca", "Cuidar la vida", "Imaginar para comprender", "Detenerse a descubrir", "Respetar su naturaleza"]);
+    expect(new Set(real.route.map((id) => real.learnings[id].badgeId)).size).toBe(7);
     for (const id of real.route) {
       const b = real.badges[real.learnings[id].badgeId];
       expect(realManifest.assets[b.assetId].kind, id).toBe("badge");
@@ -831,7 +831,7 @@ describe("bitacora.json: panel de insignias con el kit de interfaz (AC-80)", () 
   });
 
   it("el color de cada insignia es jade, lavanda o dorado, y «lo que me llevo» es opcional y no puede estar vacío", () => {
-    expect(Object.values(real.badges).map((b) => b.tone)).toEqual(["jade", "lavender", "gold", "jade", "gold", "jade", "lavender", "gold"]);
+    expect(Object.values(real.badges).map((b) => b.tone)).toEqual(["jade", "lavender", "gold", "jade", "gold", "jade", "jade", "lavender", "gold"]);
     // «Lo que me llevo» no se inventa: solo lo tiene la dedicatoria a Rocky que trae el kit 1.1.0 (la autora escribe el resto).
     expect(Object.entries(real.badges).filter(([, b]) => b.takeaway !== undefined).map(([id]) => id)).toEqual(["rocky-siempre-contigo"]);
     expect(issuesOf((c) => { c.badges[Object.keys(c.badges)[0]].tone = "rojo" as never; }).length).toBeGreaterThan(0);

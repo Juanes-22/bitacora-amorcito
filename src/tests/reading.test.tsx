@@ -210,8 +210,8 @@ describe("LearningDialog", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("¡Aprendizaje recorrido!")).toBeTruthy();
     expect((within(dialog).getByRole("img", { name: "Curiosidad que florece" }) as HTMLImageElement).src).toContain("/ui/badges/badge-plantas-semillas.png");
-    expect(dialog.textContent).toContain("100 / 600 XP · Nivel 1");
-    expect(dialog.textContent).toContain("Obtuviste «Curiosidad que florece». Llevas 1 de 6.");
+    expect(dialog.textContent).toContain("100 / 700 XP · Nivel 1");
+    expect(dialog.textContent).toContain("Obtuviste «Curiosidad que florece». Llevas 1 de 7.");
   });
 
   it("releer una completada muestra «Insignia obtenida», sin botón de recoger ni de marcar", () => {
@@ -343,8 +343,8 @@ describe("ProgressHUD", () => {
     store.claimBadge("apr-a");
     wrap(base, store, <ProgressHUD />);
     const text = screen.getByRole("region", { name: "Mi bitácora — Un recorrido de aprendizajes" }).textContent;
-    expect(text).toContain("1 de 6 aprendizajes");
-    expect(text).toContain("100 / 600 XP");
+    expect(text).toContain("1 de 7 aprendizajes");
+    expect(text).toContain("100 / 700 XP");
     expect(text).toContain("Nivel 1");
     expect(text).toContain("Vanessa");
     expect(text).not.toContain("Continúa en Aprendizaje");
@@ -357,8 +357,8 @@ describe("ProgressHUD", () => {
     store.claimBadge("apr-a");
     const { container } = wrap(base, store, <ProgressHUD />);
     const bar = container.querySelector(".xp-bar") as HTMLElement;
-    expect(bar.getAttribute("aria-label")).toBe("100 / 600 XP");
-    expect(parseFloat(bar.style.getPropertyValue("--fill-clip"))).toBeCloseTo((1 - 100 / 600) * 100, 3);
+    expect(bar.getAttribute("aria-label")).toBe("100 / 700 XP");
+    expect(parseFloat(bar.style.getPropertyValue("--fill-clip"))).toBeCloseTo((1 - 100 / 700) * 100, 3);
     expect(parseFloat(bar.style.getPropertyValue("--fill-left"))).toBeCloseTo((16 / 880) * 100, 3); // placement.x / ancho del marco
     expect(parseFloat(bar.style.getPropertyValue("--fill-top"))).toBeCloseTo((20 / 80) * 100, 3);
   });
@@ -393,12 +393,12 @@ describe("ProgressHUD", () => {
   it("se actualiza al instante cuando cambia el progreso", () => {
     const store = makeStore(base);
     wrap(base, store, <ProgressHUD />);
-    expect(screen.getByRole("region", { name: "Mi bitácora — Un recorrido de aprendizajes" }).textContent).toContain("0 de 6");
+    expect(screen.getByRole("region", { name: "Mi bitácora — Un recorrido de aprendizajes" }).textContent).toContain("0 de 7");
     act(() => {
       ALL.forEach((s) => store.markSection("apr-a", s));
       store.claimBadge("apr-a");
     });
-    expect(screen.getByRole("region", { name: "Mi bitácora — Un recorrido de aprendizajes" }).textContent).toContain("1 de 6");
+    expect(screen.getByRole("region", { name: "Mi bitácora — Un recorrido de aprendizajes" }).textContent).toContain("1 de 7");
   });
 });
 
@@ -408,7 +408,7 @@ describe("dialogueLines (SPEC 12.7)", () => {
     config.dialogues["propio"] = { lines: [{ speaker: "vanessa", text: "{studentName} aprendió «{learningTitle}» ({completedCount}/{totalCount}) {secreto}" }] };
     config.learnings["apr-a"].dialogueOverrides = { open: "propio" };
     const lines = dialogueLines(config, initialProgress(config), "apr-a", "open");
-    expect(lines).toEqual([{ speaker: "vanessa", text: "Vanessa Estrada aprendió «Las plantas y las semillas» (0/6) {secreto}" }]);
+    expect(lines).toEqual([{ speaker: "vanessa", text: "Vanessa Estrada aprendió «Las plantas y las semillas» (0/7) {secreto}" }]);
     // Los demás aprendizajes siguen usando el diálogo común.
     expect(dialogueLines(config, initialProgress(config), "apr-b", "open")[0].text).toContain("Lee cada sección");
   });

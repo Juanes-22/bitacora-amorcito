@@ -108,7 +108,7 @@ try {
     check("D1 portales de ida y regreso al punto de aparición configurado", trips.every((t2, i) => JSON.stringify(t2) === JSON.stringify(expected[i % 2])), JSON.stringify(trips));
     const post = await t.page.evaluate(() => ({ canvases: document.querySelectorAll("canvas:not(.hud__portrait canvas)").length, listeners: window.__BITACORA_BRIDGE__.listenerCount(), reasons: [...window.__BITACORA_BRIDGE__.controlReasons] }));
     check("D2 seis cambios de zona no multiplican canvas ni listeners ni dejan bloqueos", post.canvases === 1 && post.listeners === l0 && post.reasons.length === 0, JSON.stringify({ ...post, l0 }));
-    check("D3 viajar no desbloquea nada (la zona B sigue bloqueada, numerada 4–6)", firstTripStates.length === 3 && firstTripStates.every((s) => s.state === "locked") && firstTripStates.map((s) => s.number).join() === "4,5,6", JSON.stringify(firstTripStates.map((s) => [s.id, s.number, s.state])));
+    check("D3 viajar no desbloquea nada (la zona B sigue bloqueada, numerada 4–7)", firstTripStates.length === 4 && firstTripStates.every((s) => s.state === "locked") && firstTripStates.map((s) => s.number).join() === "4,5,6,7", JSON.stringify(firstTripStates.map((s) => [s.id, s.number, s.state])));
 
     // foco, pérdida de foco y escala
     await t.page.evaluate(() => document.querySelector(".game-host").focus());
@@ -156,7 +156,9 @@ try {
     check("F3 reordenar route renumera y redefine el desbloqueo sin mover señales", JSON.stringify(r.map((s) => [s.id, s.number, s.state])) === JSON.stringify([["apr-a", 2, "locked"], ["apr-b", 1, "available"], ["apr-c", 3, "locked"]]) && unmoved, JSON.stringify(r));
     await reordered.close();
 
+    // la séptima real (el borrador del pabellón) se archiva y en su lugar se añade una copia aprobada en la zona A
     const seven = await open({ edit: (c) => {
+      c.route = c.route.filter((id) => id !== "apr-g");
       c.learnings["apr-g"] = structuredClone(c.learnings["apr-f"]); c.badges["insignia-demo-g"] = structuredClone(c.badges["detenerse-a-descubrir"]); c.learnings["apr-g"].badgeId = "insignia-demo-g";
       c.placements["apr-g"] = { zoneId: "zona-a", position: { x: 410, y: 605 }, interactionOffset: { x: 0, y: 30 }, interactionRadius: 70 }; c.route.push("apr-g");
     } });

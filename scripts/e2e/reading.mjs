@@ -54,7 +54,7 @@ try {
     await t.page.waitForTimeout(500);
     const reward = await dialog.innerText();
     check("A9b la recompensa tiene un solo «Cerrar», el verde del pie", (await dialog.getByRole("button", { name: "Cerrar" }).count()) === 1 && (await dialog.locator(".reading__header button").count()) === 0);
-    check("A9 un doble clic concede una sola insignia y muestra la recompensa (sin cerrarla)", reward.includes("¡Aprendizaje recorrido!") && reward.includes("Curiosidad que florece") && reward.includes("100 / 600 XP · Nivel 1") && (await t.page.locator("[role=dialog]").count()) === 1);
+    check("A9 un doble clic concede una sola insignia y muestra la recompensa (sin cerrarla)", reward.includes("¡Aprendizaje recorrido!") && reward.includes("Curiosidad que florece") && reward.includes("100 / 700 XP · Nivel 1") && (await t.page.locator("[role=dialog]").count()) === 1);
     const stored = JSON.parse((await t.stored())[KEY()]);
     check("A10 se guardó una sola finalización con fecha, sin totales ni XP", Object.values(stored.entries).filter((e) => e.completedAt).length === 1 && /^\d{4}-\d\d-\d\dT/.test(stored.entries["apr-a"].completedAt) && !/xp|total|level|nextLearning/i.test(JSON.stringify(stored)));
     check("A11 la celebración aún no se dispara con la ventana abierta", (await t.log()).filter((e) => e[0] === "app:celebrate").length === 0);
@@ -68,7 +68,7 @@ try {
     check("A13 el foco vuelve al mapa", await t.page.evaluate(() => document.activeElement?.classList.contains("game-host")));
     await t.page.waitForTimeout(2800);
     check("A14 la celebración termina y Vanessa vuelve a su reposo de frente", !(await t.page.evaluate(() => window.__PHASER_GAME__.scene.getScene("ExplorationScene").player.isCelebrating)) && /^front-0[0-2]$/.test((await t.scene()).frame));
-    check("A15 la cabecera muestra el nombre, el nivel, el progreso y la XP derivados (y no el siguiente objetivo)", (await hud(t)).includes("Vanessa") && (await hud(t)).includes("Nivel 1") && (await hud(t)).includes("1 de 6 aprendizajes") && (await hud(t)).includes("100 / 600 XP") && !(await hud(t)).includes("Continúa en Aprendizaje"));
+    check("A15 la cabecera muestra el nombre, el nivel, el progreso y la XP derivados (y no el siguiente objetivo)", (await hud(t)).includes("Vanessa") && (await hud(t)).includes("Nivel 1") && (await hud(t)).includes("1 de 7 aprendizajes") && (await hud(t)).includes("100 / 700 XP") && !(await hud(t)).includes("Continúa en Aprendizaje"));
     check("A16 la estación 1 queda completada y la 2 disponible", JSON.stringify((await t.stations()).map((s) => [s.id, s.state])) === JSON.stringify([["apr-a", "completed"], ["apr-b", "available"], ["apr-c", "locked"]]));
 
     // relectura
@@ -80,7 +80,7 @@ try {
     check("A18 al releer: «Insignia obtenida», sin botón de recoger ni de marcar", (await t.page.locator(".reading__earned").innerText()).includes("Insignia obtenida") && (await t.page.locator("text=Recoger insignia y continuar").count()) === 0 && (await t.page.locator("text=Marcar sección como leída").count()) === 0);
     await t.page.keyboard.press("Escape");
     await t.page.waitForTimeout(500);
-    check("A19 releer no vuelve a celebrar ni a conceder", (await t.log()).filter((e) => e[0] === "app:celebrate").length === 0 && (await hud(t)).includes("100 / 600 XP"));
+    check("A19 releer no vuelve a celebrar ni a conceder", (await t.log()).filter((e) => e[0] === "app:celebrate").length === 0 && (await hud(t)).includes("100 / 700 XP"));
     check("A20 sin errores de consola en todo el flujo", t.errors.length === 0, t.errors.join(" | "));
 
     // recarga
@@ -91,7 +91,7 @@ try {
     await t.page.click(START);
     await t.watch();
     await t.page.waitForTimeout(1500);
-    check("A22 recargar restaura el avance y pinta las estaciones correctas sin celebrar lo histórico", (await hud(t)).includes("1 de 6 aprendizajes") && JSON.stringify((await t.stations()).map((s) => s.state)) === JSON.stringify(["completed", "available", "locked"]) && (await t.log()).filter((e) => e[0] === "app:celebrate").length === 0);
+    check("A22 recargar restaura el avance y pinta las estaciones correctas sin celebrar lo histórico", (await hud(t)).includes("1 de 7 aprendizajes") && JSON.stringify((await t.stations()).map((s) => s.state)) === JSON.stringify(["completed", "available", "locked"]) && (await t.log()).filter((e) => e[0] === "app:celebrate").length === 0);
     await t.close();
   }
 
@@ -145,7 +145,7 @@ try {
     await kb.page.keyboard.press("Tab"); // «Recoger insignia y continuar»
     await kb.page.keyboard.press("Enter");
     await kb.page.waitForTimeout(700);
-    check("I4 un aprendizaje completo se puede recorrer solo con teclado, hasta la recompensa (AC-11)", (await kb.page.locator("[role=dialog]").innerText()).includes("¡Aprendizaje recorrido!") && (await hud(kb)).includes("1 de 6"), await kb.page.locator("[role=dialog]").innerText());
+    check("I4 un aprendizaje completo se puede recorrer solo con teclado, hasta la recompensa (AC-11)", (await kb.page.locator("[role=dialog]").innerText()).includes("¡Aprendizaje recorrido!") && (await hud(kb)).includes("1 de 7"), await kb.page.locator("[role=dialog]").innerText());
     await kb.page.keyboard.press("Enter");
     await kb.page.waitForTimeout(500);
     check("I5 y se cierra con teclado devolviendo el foco al mapa", (await kb.page.locator("[role=dialog]").count()) === 0 && (await kb.page.evaluate(() => document.activeElement?.classList.contains("game-host"))));
@@ -188,7 +188,7 @@ try {
     check("Z7 confirmación de reinicio (alertdialog) sin violaciones", confirm.length === 0, confirm.join(" | "));
     await t.close();
 
-    // La configuración real ya está en final con los seis aprobados: el aviso «en preparación» se prueba con los textos sin aprobar.
+    // La configuración real ya está en final (seis aprobados y el borrador del Parque de la Conservación): el aviso «en preparación» se prueba con los textos sin aprobar.
     const final = await open({ edit: (c) => { c.mode = "final"; for (const id of c.route) c.learnings[id].editorialStatus = "draft"; } });
     await final.start();
     await final.page.waitForTimeout(300);
@@ -253,19 +253,19 @@ try {
     await blocked.page.keyboard.press("Escape").catch(() => {});
     await blocked.page.click("[role=dialog] >> text=Cerrar").catch(() => {});
     await blocked.page.waitForTimeout(400);
-    check("D2 sin almacenamiento el recorrido sigue funcionando en memoria", (await hud(blocked)).includes("1 de 6 aprendizajes"));
+    check("D2 sin almacenamiento el recorrido sigue funcionando en memoria", (await hud(blocked)).includes("1 de 7 aprendizajes"));
     await blocked.close();
 
     const corrupt = await open({ seed: { [KEY()]: "{ esto no es json", [KEY("final")]: JSON.stringify({ schemaVersion: 2 }) } });
     check("D3 un guardado corrupto se ignora: portada de primera visita y sin errores", (await startLabel(corrupt.page)) === "Comenzar recorrido" && corrupt.errors.length === 0, corrupt.errors.join(" | "));
     await corrupt.start();
-    check("D4 con un guardado corrupto se parte de cero", (await hud(corrupt)).includes("0 de 6 aprendizajes"));
+    check("D4 con un guardado corrupto se parte de cero", (await hud(corrupt)).includes("0 de 7 aprendizajes"));
     await corrupt.close();
 
     const foreign = await open({ seed: { "otra-app:tema": "oscuro", ...saved({ entries: { "apr-a": DONE } }) } });
     await foreign.start();
     await foreign.page.evaluate(() => { document.querySelector(".game-host").focus(); });
-    check("D5 un guardado ajeno en el mismo origen no interfiere", (await foreign.stored())["otra-app:tema"] === "oscuro" && (await hud(foreign)).includes("1 de 6 aprendizajes"));
+    check("D5 un guardado ajeno en el mismo origen no interfiere", (await foreign.stored())["otra-app:tema"] === "oscuro" && (await hud(foreign)).includes("1 de 7 aprendizajes"));
     await foreign.close();
   }
 
@@ -288,7 +288,7 @@ try {
     check("E1 cambiar un texto, un diálogo y una etiqueta en el JSON cambia la interfaz sin tocar componentes", intro.includes("Mensaje de apertura editado.") && (await t.page.locator("[role=tabpanel]").innerText()).includes("Texto editado solo en el JSON.") && (await t.page.locator("text=Ya lo leí").count()) === 1);
     await t.page.keyboard.press("Escape");
     await t.page.waitForTimeout(300);
-    check("E2 la XP máxima se deriva de las insignias vigentes (250 + 5 × 100 = 750)", (await hud(t)).includes("0 / 750 XP"), await hud(t));
+    check("E2 la XP máxima se deriva de las insignias vigentes (250 + 6 × 100 = 850)", (await hud(t)).includes("0 / 850 XP"), await hud(t));
     await t.close();
   }
 
@@ -296,7 +296,7 @@ try {
   {
     const t = await open({ seed: saved({ entries: { "apr-a": DONE, "apr-b": DONE } }), edit: (c) => { c.learnings["apr-a"].contentRevision = 2; } });
     await t.start();
-    check("F1 una revisión nueva invalida solo ese aprendizaje: apr-a vuelve a pendiente y apr-b conserva su insignia", JSON.stringify((await t.stations()).map((s) => [s.id, s.state])) === JSON.stringify([["apr-a", "available"], ["apr-b", "completed"], ["apr-c", "locked"]]) && (await hud(t)).includes("1 de 6 aprendizajes"), JSON.stringify(await t.stations()));
+    check("F1 una revisión nueva invalida solo ese aprendizaje: apr-a vuelve a pendiente y apr-b conserva su insignia", JSON.stringify((await t.stations()).map((s) => [s.id, s.state])) === JSON.stringify([["apr-a", "available"], ["apr-b", "completed"], ["apr-c", "locked"]]) && (await hud(t)).includes("1 de 7 aprendizajes"), JSON.stringify(await t.stations()));
     await t.close();
 
     const inserted = await open({
@@ -319,7 +319,7 @@ try {
     await t.start();
     const s = await t.scene();
     check("G1 recargar devuelve a Vanessa a su zona y posición guardadas", s.zone === "zona-b" && dist(s.pos, { x: 315, y: 605 }) < 1, JSON.stringify(s));
-    check("G2 las estaciones de esa zona se pintan con el progreso (4 disponible, 5 y 6 bloqueadas)", JSON.stringify((await t.stations()).map((x) => [x.number, x.state])) === JSON.stringify([[4, "available"], [5, "locked"], [6, "locked"]]));
+    check("G2 las estaciones de esa zona se pintan con el progreso (4 disponible, 5 a 7 bloqueadas)", JSON.stringify((await t.stations()).map((x) => [x.number, x.state])) === JSON.stringify([[4, "available"], [5, "locked"], [6, "locked"], [7, "locked"]]));
     await t.close();
 
     const invalid = await open({ seed: saved({ zone: "zona-a", player: { x: 540, y: 140 } }) }); // dentro de un obstáculo
@@ -334,7 +334,7 @@ try {
     const t = await open({ seed: saved({ entries: { "apr-a": DONE }, mode: "demo" }), edit: (c) => { c.mode = "final"; for (const id of c.route) c.learnings[id].editorialStatus = "draft"; } });
     check("H1 el progreso de demostración no pasa al modo final", (await startLabel(t.page)) === "Comenzar recorrido");
     await t.start();
-    check("H2 en final, sin heredar insignias: 0 de 6", (await hud(t)).includes("0 de 6 aprendizajes"));
+    check("H2 en final, sin heredar insignias: 0 de 7", (await hud(t)).includes("0 de 7 aprendizajes"));
     await openStation1(t);
     const msg = await t.page.locator("[role=dialog]").innerText();
     check("H3 en final un contenido no aprobado se muestra como pendiente y no se abre", msg.includes("Pendiente de revisión") && (await t.page.locator("[role=tab]").count()) === 0 && !msg.includes("Siguiente"));

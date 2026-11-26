@@ -51,13 +51,13 @@ const dialog = () => screen.getByRole("dialog");
 const cards = () => [...document.querySelectorAll<HTMLElement>(".bpk-card")];
 
 describe("BadgePanel: la colección", () => {
-  it("es un diálogo modal con el título «Mis insignias», seis tarjetas numeradas y la de Jerry aparte", () => {
+  it("es un diálogo modal con el título «Mis insignias», siete tarjetas numeradas y la de Jerry aparte", () => {
     show(base, makeStore(base));
     expect(dialog().getAttribute("aria-modal")).toBe("true");
     expect(screen.getByRole("heading", { level: 1, name: "Mis insignias" })).toBeTruthy();
-    expect(cards()).toHaveLength(6);
-    expect(cards().map((c) => c.querySelector(".bpk-number")?.textContent)).toEqual(["01 / 06", "02 / 06", "03 / 06", "04 / 06", "05 / 06", "06 / 06"]);
-    expect(cards().map((c) => c.querySelector(".bpk-card-title")?.textContent)).toEqual(["Curiosidad que florece", "Crear juntas", "Mirar de cerca", "Cuidar la vida", "Imaginar para comprender", "Detenerse a descubrir"]);
+    expect(cards()).toHaveLength(7);
+    expect(cards().map((c) => c.querySelector(".bpk-number")?.textContent)).toEqual(["01 / 07", "02 / 07", "03 / 07", "04 / 07", "05 / 07", "06 / 07", "07 / 07"]);
+    expect(cards().map((c) => c.querySelector(".bpk-card-title")?.textContent)).toEqual(["Curiosidad que florece", "Crear juntas", "Mirar de cerca", "Cuidar la vida", "Imaginar para comprender", "Detenerse a descubrir", "Respetar su naturaleza"]);
     const jerry = document.querySelector<HTMLElement>(".bpk-special") as HTMLElement;
     expect(jerry.querySelector(".bpk-special-title")?.textContent).toBe("Jerry");
     expect(jerry.querySelector(".bpk-special-subtitle")?.textContent).toBe("Compañero de aventuras");
@@ -70,12 +70,12 @@ describe("BadgePanel: la colección", () => {
     complete(store, "apr-a");
     complete(store, "apr-b");
     show(base, store);
-    expect(screen.getByRole("img", { name: "2 de 6 insignias" })).toBeTruthy();
-    expect(document.querySelector(".bpk-progress")?.textContent).toContain("2 de 6 obtenidas");
+    expect(screen.getByRole("img", { name: "2 de 7 insignias" })).toBeTruthy();
+    expect(document.querySelector(".bpk-progress")?.textContent).toContain("2 de 7 obtenidas");
     const segs = [...document.querySelectorAll<HTMLImageElement>(".bpk-progress-segments img")].map((i) => i.src);
-    expect(segs).toHaveLength(6);
+    expect(segs).toHaveLength(7);
     expect(segs.filter((s) => s.endsWith("progress-filled.png"))).toHaveLength(2);
-    expect(document.querySelector(".bpk-subtitle")?.textContent).toBe("Colección de aprendizajes · 200 / 600 XP · Nivel 2");
+    expect(document.querySelector(".bpk-subtitle")?.textContent).toBe("Colección de aprendizajes · 200 / 700 XP · Nivel 2");
   });
 
   it("las obtenidas y las pendientes se distinguen por su texto, no solo por el color, y cada tarjeta tiene nombre accesible", () => {
@@ -177,7 +177,7 @@ describe("BadgePanel: el detalle", () => {
     const { onOpenLearning } = open(base, store, 0);
     expect(screen.getByRole("heading", { level: 2, name: "Curiosidad que florece" })).toBeTruthy();
     const text = dialog().textContent as string;
-    expect(text).toContain("01 / 06");
+    expect(text).toContain("01 / 07");
     expect(text).toContain("INSIGNIA DE APRENDIZAJE");
     expect(text).toMatch(/Obtenida el .*20\d\d/);
     expect(text).toContain("Insignia obtenida");
@@ -292,16 +292,16 @@ describe("BadgePanel: el detalle", () => {
   it("«Volver a la colección», la flecha, «Mi colección» y Escape vuelven a la colección; Escape en la colección cierra", () => {
     const { onClose } = open(base, makeStore(base), 0);
     fireEvent.click(screen.getByRole("button", { name: "Volver a la colección" }));
-    expect(cards()).toHaveLength(6);
+    expect(cards()).toHaveLength(7);
     fireEvent.click(cards()[0]);
     fireEvent.click(document.querySelector(".bpk-icon-button--back") as HTMLElement); // la flecha
-    expect(cards()).toHaveLength(6);
+    expect(cards()).toHaveLength(7);
     fireEvent.click(cards()[0]);
     fireEvent.click(screen.getByRole("button", { name: "Mi colección" }));
-    expect(cards()).toHaveLength(6);
+    expect(cards()).toHaveLength(7);
     fireEvent.click(cards()[0]);
     fireEvent.keyDown(dialog(), { key: "Escape" });
-    expect(cards()).toHaveLength(6);
+    expect(cards()).toHaveLength(7);
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.keyDown(dialog(), { key: "Escape" });
     expect(onClose).toHaveBeenCalledOnce();

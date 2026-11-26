@@ -18,7 +18,7 @@
     "welcomeText": "Acompáñame a recorrer los aprendizajes, las preguntas y las reflexiones que han ido dando forma a mi camino como futura maestra.",
     "finalReflection": []
   },
-  "route": ["apr-a", "apr-b", "apr-c", "apr-d", "apr-e", "apr-f"],
+  "route": ["apr-a", "apr-b", "apr-c", "apr-d", "apr-e", "apr-f", "apr-g"],
   "learnings": {
     "apr-a": {
       "title": "Las plantas y las semillas",
@@ -315,6 +315,80 @@
           }
         ]
       }
+    },
+    "apr-g": {
+      "title": "El Parque de la Conservación",
+      "topic": "Diversidad de animales y su cuidado",
+      "signTitle": "El Parque de la Conservación",
+      "illustrationAssetId": "ui.journal-panel.learning-conservation-park",
+      "keywords": [
+        "Parque de la Conservación",
+        "Especies animales",
+        "Observación"
+      ],
+      "editorialStatus": "ready",
+      "contentRevision": 1,
+      "badgeId": "parque-de-la-conservacion",
+      "sections": {
+        "learning": [
+          {
+            "type": "paragraph",
+            "text": "El Parque de la Conservación es un espacio dedicado al cuidado y protección de animales de muchas especies que vienen de distintos lugares. Allí, las personas pueden conocerlos de cerca y aprender cómo son, cómo se mueven y qué hace diferente a cada uno."
+          },
+          {
+            "type": "paragraph",
+            "text": "Para hacer el recorrido nos dividimos en dos grupos, y cada uno iba acompañado por un guía que nos explicaba cómo se llamaba cada animal y de dónde venía. Así pudimos conocer especies muy variadas: primates de distintos tamaños, algunos capaces de sostenerse y balancearse hasta con la cola, como el mono araña; aves de colores muy llamativos como las guacamayas; y otros animales como el oso de anteojos, los flamencos, las capibaras y el oso hormiguero."
+          },
+          {
+            "type": "paragraph",
+            "text": "Durante la visita, el guía también nos explicó por qué es mejor no hablarles a las guacamayas. Como ellas imitan lo que escuchan, cuando vuelven a estar con otras guacamayas y las oyen repetir palabras humanas, las excluyen del grupo porque esos sonidos no hacen parte de su naturaleza."
+          }
+        ],
+        "reflection": [
+          {
+            "type": "paragraph",
+            "text": "Esta salida fue una clase muy diferente a lo habitual. Me hizo pensar en lo distinto que es conocer a los animales viéndolos de cerca: observar lo que hacen, cómo se mueven y los colores de cada uno. Me sorprendió bastante la variedad que puede haber incluso dentro de un mismo grupo, como pasa con los primates."
+          },
+          {
+            "type": "paragraph",
+            "text": "También me quedé pensando en lo que nos contó el guía sobre las guacamayas. A veces a las personas nos parece gracioso que repitan lo que decimos, pero no pensamos en que eso puede afectar su convivencia con otras guacamayas. Por eso es tan importante respetar la naturaleza y el bienestar de cada animal."
+          },
+          {
+            "type": "paragraph",
+            "text": "Aunque la lluvia nos retrasó y no alcanzamos a ver todo el parque, en general fue una experiencia muy enriquecedora y entretenida."
+          }
+        ],
+        "lived": [
+          {
+            "type": "paragraph",
+            "text": "Ir al Parque de la Conservación fue una clase diferente y muy dinámica. Al llegar nos dividieron en dos grupos y a cada uno le asignaron un guía, quien nos iba contando cómo se llamaban los animales y de dónde venían mientras caminábamos."
+          },
+          {
+            "type": "paragraph",
+            "text": "Primero pasamos por la zona de los primates, y fue muy interesante ver tantos tipos de monos: unos más grandes, otros más pequeños y algunos que se balanceaban hasta con la cola. En ese mismo sector estaban las serpientes, como una boa, pero decidí no verlas porque les tengo mucho miedo; así que preferí seguir y conocer los otros animales, como los zorros, los búhos y las guacamayas."
+          },
+          {
+            "type": "paragraph",
+            "text": "Mientras recorríamos esa parte cayó un aguacero muy fuerte y tuvimos que escamparnos en una zona con techo, justo donde estaban las guacamayas. Detrás de nosotros había unos animales que parecían jabalíes. Ahí el guía aprovechó la pausa para contarnos por qué es mejor no hablarles a las guacamayas. Esperamos unos 40 minutos a que dejara de llover, y eso retrasó todo el recorrido."
+          },
+          {
+            "type": "paragraph",
+            "text": "Cuando por fin escampó, seguimos hacia la zona de otras aves exóticas y los venados, y después pasamos por donde estaban el cocodrilo y el jaguar. Como la lluvia nos había atrasado y el grupo estaba bastante disperso, porque unas compañeras avanzaban más rápido y otras se quedaban atrás, esa parte del recorrido tuvo que ser corta y rápida."
+          },
+          {
+            "type": "paragraph",
+            "text": "Entre los animales que alcanzamos a ver estuvieron el cocodrilo, ranas, muchos monos, el mono araña, el oso de anteojos, avestruces, flamencos y capibaras. No logramos recorrer todo el parque: nos faltaron otras aves, a los hipopótamos ya los habían guardado y a la leona, que todavía era bebé, tampoco la pudimos ver. Esta vez tampoco vi iguanas, a pesar de que en las otras dos ocasiones que he ido las había visto por todas partes."
+          },
+          {
+            "type": "paragraph",
+            "text": "El animal que más me sorprendió fue el oso hormiguero: era impresionantemente grande, creo que medía unos 1,80 metros, y tenía un hocico muy largo. Por otro lado, los colores que más me gustaron fueron los de las guacamayas: una era roja, amarilla y azul, y otra amarilla y azul; se veían realmente hermosas."
+          },
+          {
+            "type": "paragraph",
+            "text": "En general, me encantó poder ver de cerca a todos los animales, observar lo que hacían y notar los colores de cada uno. Aunque nos faltó una parte del recorrido, fue una salida muy provechosa y divertida."
+          }
+        ]
+      }
     }
   },
   "badges": {
@@ -357,6 +431,13 @@
       "title": "Detenerse a descubrir",
       "description": "Mirar con atención las plantas cercanas, notar diferencias y despertar nuevas preguntas.",
       "assetId": "ui.badge.plantas-origen",
+      "xp": 100,
+      "tone": "jade"
+    },
+    "parque-de-la-conservacion": {
+      "title": "Respetar su naturaleza",
+      "description": "Conocer de cerca animales de muchas especies y aprender que cuidarlos empieza por respetar su naturaleza.",
+      "assetId": "ui.badge.parque-conservacion",
       "xp": 100,
       "tone": "jade"
     },

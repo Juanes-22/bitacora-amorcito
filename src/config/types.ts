@@ -135,7 +135,6 @@ export interface JournalPanelLabels {
   progressTemplate: string;
   closePanel: string;
   backToMap: string;
-  footerNote: string;
   groupRangeTemplate: string;
   groupSingleTemplate: string;
   cardNumberTemplate: string;
@@ -147,7 +146,6 @@ export interface JournalPanelLabels {
   actionReread: string;
   actionExplore: string;
   requirementTemplate: string;
-  backToJournal: string;
   readerSubtitleTemplate: string;
   sectionsLabel: string;
   sidebarTitle: string;

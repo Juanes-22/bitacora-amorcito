@@ -37,9 +37,8 @@ export function JournalReader({ reading, actions }: { reading: Reading; actions:
   }, []);
 
   // Al cambiar de sección el texto empieza desde arriba: el artículo vuelve a su inicio y, si se desplaza toda la ventana (móvil, pantallas
-  // bajas) y ya se habían dejado atrás las pestañas, vuelven a quedar a la vista.
+  // bajas), esta también (la cabecera con las pestañas es fija, así que el texto nuevo queda justo debajo).
   const article = useRef<HTMLDivElement>(null);
-  const tabsRow = useRef<HTMLDivElement>(null);
   const firstSection = useRef(true);
   useEffect(() => {
     if (firstSection.current) {
@@ -47,12 +46,7 @@ export function JournalReader({ reading, actions }: { reading: Reading; actions:
       return;
     }
     if (article.current) article.current.scrollTop = 0;
-    const root = dialog.current;
-    const tabsEl = tabsRow.current;
-    if (root && tabsEl) {
-      const top = tabsEl.offsetTop - 8;
-      if (root.scrollTop > top) root.scrollTop = Math.max(0, top);
-    }
+    if (dialog.current) dialog.current.scrollTop = 0;
   }, [reading.active]);
 
   const learning = config.learnings[reading.learningId];
@@ -149,20 +143,22 @@ export function JournalReader({ reading, actions }: { reading: Reading; actions:
           if (e.key === "Enter" && e.repeat) e.preventDefault();
         }}
       >
-        <button type="button" className="jp-close" aria-label={t.closePanel} onClick={actions.close} />
-        <button type="button" className="jp-back-link" onClick={actions.backToList}>
-          {icon("chevron-left", "jp-back-icon")}
-          {t.backToJournal}
-        </button>
+        {/* La parte de arriba (volver, título, cerrar y pestañas) queda fija: si se desplaza la ventana entera, no se pierde. */}
+        <div className="jp-top">
         <header className="jp-reader-heading">
+          {/* La fila del título con la X centrada a su altura; debajo, el estado y «Aprendizaje N · Zona». Volver a la Bitácora está siempre
+              en el pie, junto a la acción principal. */}
           <div className="jp-reader-title">
             <h1 id={`${uid}-title`}>{learning.title}</h1>
-            <JournalStatus state={completed ? "completed" : "in-course"} text={completed ? t.statusCompleted : t.statusInProgress} icon={icon} />
+            <button type="button" className="jp-close" aria-label={t.closePanel} onClick={actions.close} />
           </div>
-          <p className="jp-subtitle">{renderTemplate(t.readerSubtitleTemplate, { number, zone })}</p>
+          <div className="jp-reader-meta">
+            <JournalStatus state={completed ? "completed" : "in-course"} text={completed ? t.statusCompleted : t.statusInProgress} icon={icon} />
+            <p className="jp-subtitle">{renderTemplate(t.readerSubtitleTemplate, { number, zone })}</p>
+          </div>
         </header>
 
-        <div className="jp-tabs" ref={tabsRow}>
+        <div className="jp-tabs">
           <div className="jp-tablist" role="tablist" aria-label={t.sectionsLabel}>
           {tabs.map((tab) => {
             const selected = tab.id === active;
@@ -199,6 +195,7 @@ export function JournalReader({ reading, actions }: { reading: Reading; actions:
             </span>
           </span>
         </div>
+        </div>
 
         <div className="jp-reader-body">
           <div id={panelId} ref={article} className="jp-article" role="tabpanel" aria-labelledby={tabId(active)} tabIndex={0}>
@@ -228,14 +225,22 @@ export function JournalReader({ reading, actions }: { reading: Reading; actions:
         </div>
 
         <footer className="jp-footer jp-reader-footer">
-          <span className={`jp-footer-copy${readingNow ? " jp-footer-copy--read" : ""}`} role="status">
-            {icon(readingNow ? "check-white" : "book-brown")}
+          {/* Una sección leída no lleva aviso visible (las pestañas ya muestran su marca); solo se anuncia a los lectores de pantalla. */}
+          {/* Qué sección se lee y si ya está leída: solo para los lectores de pantalla (las pestañas ya lo muestran). */}
+          <span className="visually-hidden" role="status">
             {readingNow ? t.sectionRead : renderTemplate(t.readingTemplate, { section: labelOf(active) })}
           </span>
           <button type="button" className="jp-action jp-action--primary" onClick={primary.run}>
             {primary.text}
             {icon("chevron-right", "jp-chevron")}
           </button>
+          {/* «Volver a la bitácora» siempre a mano (salvo cuando ya es la acción principal); en pantallas estrechas se reduce a su flecha. */}
+          {primary.run === actions.backToList ? null : (
+            <button type="button" className="jp-action jp-action--secondary jp-back" onClick={actions.backToList}>
+              {icon("chevron-left", "jp-chevron")}
+              <span className="jp-back-label">{t.backToJournalAction}</span>
+            </button>
+          )}
         </footer>
       </div>
     </div>

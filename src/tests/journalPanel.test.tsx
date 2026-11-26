@@ -230,11 +230,14 @@ describe("JournalReader: la lectura de un aprendizaje", () => {
     expect(store.getState().entries["apr-a"].completedAt).toBeUndefined(); // leer las tres no concede nada: hace falta recoger
   });
 
-  it("una sección ya leída no se marca dos veces y su pie dice «Sección leída» con «Continuar lectura»", () => {
+  it("una sección ya leída no se marca dos veces; su pie ofrece «Continuar lectura» y «Sección leída» solo se anuncia (sin aviso visible)", () => {
     const { store } = show();
+    expect(screen.getByRole("status").textContent).toBe("Estás leyendo Resumen");
+    expect(screen.getByRole("status").className).toBe("visually-hidden");
     fireEvent.click(primary());
     fireEvent.click(tab("Resumen"));
-    expect(screen.getByRole("status").textContent).toContain("Sección leída");
+    expect(screen.getByRole("status").textContent).toBe("Sección leída");
+    expect(screen.getByRole("status").className).toBe("visually-hidden");
     expect(primary().textContent).toContain("Continuar lectura");
     fireEvent.click(primary());
     expect(store.getState().entries["apr-a"].readSectionIds).toEqual(["learning"]);
@@ -288,9 +291,10 @@ describe("JournalReader: la lectura de un aprendizaje", () => {
     expect(backToList).toHaveBeenCalledOnce();
   });
 
-  it("la flecha «Bitácora de aprendizajes» vuelve al índice, la X y Escape cierran, y nada de eso marca ni concede", () => {
+  it("«Volver a la bitácora» está siempre en el pie y vuelve al índice, la X y Escape cierran, y nada de eso marca ni concede", () => {
     const { store, backToList, close } = show();
-    fireEvent.click(screen.getByRole("button", { name: "Bitácora de aprendizajes" }));
+    expect(screen.queryByRole("button", { name: "Bitácora de aprendizajes" })).toBeNull(); // ya no hay flecha arriba
+    fireEvent.click(screen.getByRole("button", { name: "Volver a la bitácora" }));
     expect(backToList).toHaveBeenCalledOnce();
     cleanup();
     const second = show(base, store);

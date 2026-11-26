@@ -191,15 +191,17 @@ try {
     const overlap = await t.page.evaluate(() => {
       const name = document.querySelector(".jp-badge-name")?.getBoundingClientRect();
       const stage = document.querySelector(".jp-medal-stage")?.getBoundingClientRect();
-      return name && stage ? { gap: Math.round(name.top - stage.bottom) } : null;
+      // Debajo (lateral de tamaño natural, móvil) o al lado (lateral compacto de portátil), pero nunca encima.
+      return name && stage ? { below: Math.round(name.top - stage.bottom), beside: Math.round(name.left - stage.right) } : null;
     });
-    check(`P6 ${name}: el nombre de la insignia no se monta sobre el medallón (queda debajo, con aire)`, overlap !== null && overlap.gap >= 4, JSON.stringify(overlap));
+    check(`P6 ${name}: el nombre de la insignia no se monta sobre el medallón (queda debajo o al lado, con aire)`, overlap !== null && (overlap.below >= 4 || overlap.beside >= 4), JSON.stringify(overlap));
     if (viewport.width > 740) {
       const keywords = await t.page.evaluate(() => [...document.querySelectorAll(".jp-keyword")].filter((k) => k.getBoundingClientRect().height > 0).length);
       check(`P9 ${name}: las palabras clave de «En este aprendizaje» siguen a la vista`, keywords === configJson.learnings["apr-b"].keywords.length, String(keywords));
     }
     if (viewport.width > 740) {
-      // El lateral conserva el tamaño natural de la ilustración y la insignia; si no cabe todo, se desplaza dentro de sí mismo.
+      // Por encima de 1000 px de alto el lateral conserva el tamaño natural de la ilustración (7,5 rem); por debajo se compacta (5 rem, la
+      // insignia en horizontal). Si aun así no cabe todo, se desplaza dentro de sí mismo.
       const side = await t.page.evaluate(() => {
         const sb = document.querySelector(".jp-sidebar");
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -210,7 +212,7 @@ try {
         const card = document.querySelectorAll(".jp-sidebar-card")[1].getBoundingClientRect();
         return { illus: Math.round(illus * 100) / 100, linkVisible: link.top >= box.top && link.bottom <= box.bottom + 1, linkInsideCard: link.bottom <= card.bottom + 1 };
       });
-      check(`P8 ${name}: la ilustración y la insignia del lateral conservan su tamaño natural y «Ver insignia» se alcanza (desplazando si hace falta) dentro de su recuadro`, side.illus >= 7.4 && side.linkVisible && side.linkInsideCard, JSON.stringify(side));
+      check(`P8 ${name}: la ilustración del lateral tiene su tamaño (natural o compacto según la altura) y «Ver insignia» se alcanza (desplazando si hace falta) dentro de su recuadro`, side.illus >= (viewport.height > 1000 ? 7.4 : 4.9) && side.linkVisible && side.linkInsideCard, JSON.stringify(side));
       const focus = await t.page.evaluate(() => ({ onDialog: document.activeElement?.classList.contains("jp-dialog"), ring: !!document.querySelector(".jp-tab:focus-visible") }));
       check(`P10 ${name}: al abrir un aprendizaje el foco está en el diálogo y «Resumen» no lleva anillo de foco`, focus.onDialog && !focus.ring, JSON.stringify(focus));
       const hit = await t.page.evaluate(() => { const b = document.querySelector(".jp-reader-footer .jp-action--primary").getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest(".jp-action--primary") !== null; });

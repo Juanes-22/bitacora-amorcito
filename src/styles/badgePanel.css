@@ -32,13 +32,17 @@
 }
 .bpk-dialog {
   width: min(1060px, 100%); max-height: calc(100dvh - 48px); overflow: auto;
-  padding: 12px; filter: drop-shadow(0 14px 24px rgb(20 17 9 / 25%));
+  padding: 0 12px 12px; filter: drop-shadow(0 14px 24px rgb(20 17 9 / 25%));
   overscroll-behavior: contain; isolation: isolate;
 }
 .bpk-dialog button { font: inherit; color: inherit; cursor: pointer; }
 .bpk-dialog button:focus-visible { outline: 3px solid #674398; outline-offset: 4px; }
 .bpk-dialog img { image-rendering: pixelated; object-fit: contain; display: block; }
-.bpk-header { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+/* La cabecera queda fija arriba al desplazarse la ventana: lleva el margen superior del diálogo, un fondo opaco de borde a borde y una línea fina
+   que la separa de lo que pasa por debajo. */
+.bpk-header { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 18px; padding: 12px 0; margin-bottom: 14px; border-bottom: 1px solid #d8b279; }
+.bpk-header::before { content: ""; position: absolute; z-index: -1; inset: 0 -12px; background: var(--panel-sheet); pointer-events: none; }
+.bpk-subtitle > span { white-space: nowrap; }
 .bpk-header h1 { font-size: 32px; line-height: 1.05; margin: 0 0 4px; color: #512a15; }
 .bpk-subtitle { margin: 0; font-size: 18px; font-weight: 700; }
 .bpk-header .bpk-progress { margin-left: auto; }
@@ -135,8 +139,9 @@
 @media (hover: none) { .bpk-card-footer { opacity: 1; } .bpk-card { padding-bottom: 36px; } }
 @media (max-width: 720px) {
   .bpk-overlay { padding: 10px; }
-  .bpk-dialog { max-height: calc(100dvh - 20px); padding: 6px; border-width: 15px; border-image-width: 15px; }
-  .bpk-header { gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .bpk-dialog { max-height: calc(100dvh - 20px); padding: 0 6px 6px; border-width: 15px; border-image-width: 15px; }
+  .bpk-header { gap: 8px; flex-wrap: wrap; padding: 6px 0 10px; margin-bottom: 10px; }
+  .bpk-header::before { inset: 0 -6px; }
   /* El título ocupa el espacio que deja el botón de cerrar, que se queda en su fila arriba a la derecha. */
   .bpk-header:not(.bpk-header--detail) > :first-child { flex: 1 1 0; min-width: 0; }
   .bpk-header h1 { font-size: 25px; } .bpk-subtitle { font-size: 14px; }
@@ -169,6 +174,21 @@
 @media (max-width: 370px) {
   .bpk-grid { grid-template-columns: 1fr; }
   .bpk-header h1 { font-size: 22px; }
+}
+/* Pantallas bajas y anchas (un portátil): la medalla del detalle se reduce para que los botones del pie quepan sin desplazarse. */
+@media (max-height: 800px) and (min-width: 721px) {
+  .bpk-hero { min-height: 0; padding-bottom: 40px; gap: 10px; }
+  .bpk-hero .bpk-medal-stage { width: 240px; height: 226px; }
+  .bpk-hero .bpk-medal { width: 186px; height: 186px; }
+  .bpk-hero .bpk-branch { width: 38px; height: 86px; bottom: 18px; }
+}
+/* Pantallas bajas (un móvil apaisado): la cabecera fija se compacta para dejar sitio a las insignias. */
+@media (max-height: 560px) {
+  .bpk-header { padding: 6px 0 8px; margin-bottom: 10px; }
+  .bpk-header h1 { font-size: 24px; margin-bottom: 2px; }
+  .bpk-subtitle { font-size: 14px; }
+  .bpk-progress { min-height: 38px; }
+  .bpk-icon-button { flex-basis: 40px; width: 40px; height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bpk-card, .bpk-card-footer, .bpk-special { transition: none; transform: none !important; }

@@ -138,12 +138,13 @@ export function BadgePanel({ completion, onClose, onReset, onOpenLearning, initi
             <header className="bpk-header">
               <div>
                 <h1 id={headingId}>{completion ? labels.completionTitle : t.title}</h1>
+                {/* Cada dato es una pieza que no se parte: si no cabe, pasa entero a la línea siguiente (nunca «500 /» y «700 XP» separados). */}
                 <p className="bpk-subtitle">
-                  {t.subtitle}
+                  <span>{t.subtitle}</span>
                   {" · "}
-                  {renderTemplate(labels.xpTemplate, { xp: summary.xp, maxXp: summary.maxXp })}
+                  <span>{renderTemplate(labels.xpTemplate, { xp: summary.xp, maxXp: summary.maxXp })}</span>
                   {" · "}
-                  {renderTemplate(labels.levelTemplate, { level: summary.level })}
+                  <span>{renderTemplate(labels.levelTemplate, { level: summary.level })}</span>
                 </p>
               </div>
               <div className="bpk-progress" role="img" aria-label={renderTemplate(labels.badgeCountTemplate, { completedCount: count, totalCount: total })}>

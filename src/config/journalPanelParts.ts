@@ -9,7 +9,7 @@ export const JOURNAL_PANEL_PARTS = [
 ] as const;
 
 export const JOURNAL_PANEL_SHARED_PARTS = [
-  "panel-frame", "card-pending", "card-earned", "card-earned-hover", "button-close", "button-close-hover", "button-primary", "button-primary-hover",
+  "panel-frame", "card-pending", "card-earned", "card-earned-hover", "button-close", "button-close-hover", "button-back", "button-back-hover", "button-primary", "button-primary-hover",
   "button-secondary", "button-secondary-hover", "label-earned", "label-pending", "label-xp", "progress-capsule", "progress-filled", "progress-empty",
   "check-white", "lock-seal", "book-brown", "book-cream", "sprout", "chevron-left", "chevron-right", "sparkle-gold",
   "branch-green-left", "branch-green-right", "branch-muted-left", "branch-muted-right",

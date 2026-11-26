@@ -74,13 +74,17 @@ export function JournalIndex({ onOpen, onClose }: Props) {
   return (
     <div className="jp-overlay">
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} className="jp-dialog jp-dialog--index" style={vars} tabIndex={-1}>
-        <button type="button" className="jp-close" aria-label={t.closePanel} onClick={onClose} />
+        {/* La parte de arriba (título, avance y cerrar) queda fija: si se desplaza la ventana entera, no se pierde. */}
+        <div className="jp-top">
         <header className="jp-header">
           {ownIcon("journal-book-sprout", "jp-heading-icon")}
           <div className="jp-title-block">
             <h1 id={titleId}>{t.title}</h1>
             <p className="jp-subtitle">{t.subtitle}</p>
           </div>
+          {/* La X va en la fila del título (no suelta en la esquina): en escritorio se ordena detrás del avance y en el móvil, cuando el
+              avance pasa a su propia fila, se queda junto al título. */}
+          <button type="button" className="jp-close" aria-label={t.closePanel} onClick={onClose} />
           <div className="jp-progress" role="img" aria-label={progress}>
             <span>{progress}</span>
             <span className="jp-progress-segments" aria-hidden="true">
@@ -88,6 +92,7 @@ export function JournalIndex({ onOpen, onClose }: Props) {
             </span>
           </div>
         </header>
+        </div>
 
         <div className="jp-scroll">
         {total === 0 ? <p className="jp-empty">{labels.emptyRouteLabel}</p> : null}
@@ -152,10 +157,6 @@ export function JournalIndex({ onOpen, onClose }: Props) {
         </div>
 
         <footer className="jp-footer">
-          <span className="jp-footer-copy">
-            {icon("sparkle-gold")}
-            {t.footerNote}
-          </span>
           <button type="button" className="jp-action jp-action--primary" onClick={onClose}>
             {t.backToMap}
           </button>

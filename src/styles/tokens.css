@@ -10,6 +10,7 @@ html {
 /* Colores muestreados de los assets de interfaz (panel crema, botón verde, letrero de madera). */
 :root {
   --cream: #fff7e9; /* interior real del panel de nueve secciones */
+  --panel-sheet: #fcf4e3; /* el papel de los paneles de la Bitácora y las insignias, muestreado: fondo de sus cabeceras y pies fijos */
   --cream-warm: #f8e8c8;
   --tan: #d0a078;
   --brown: #583020;

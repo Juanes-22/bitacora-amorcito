@@ -294,14 +294,13 @@
             "zoneIcons": { "type": "object", "additionalProperties": { "type": "string", "minLength": 1 } },
             "labels": {
               "type": "object",
-              "required": ["title", "subtitle", "progressTemplate", "closePanel", "backToMap", "footerNote", "groupRangeTemplate", "groupSingleTemplate", "cardNumberTemplate", "nextRibbon", "statusCompleted", "statusAvailable", "statusLocked", "statusInProgress", "actionReread", "actionExplore", "requirementTemplate", "backToJournal", "readerSubtitleTemplate", "sectionsLabel", "sidebarTitle", "badgeObtained", "badgePending", "badgeInstructionTemplate", "viewBadge", "sectionsReadTemplate", "readingTemplate", "sectionRead", "markAndContinue", "continueReading", "seeSectionTemplate", "backToJournalAction"],
+              "required": ["title", "subtitle", "progressTemplate", "closePanel", "backToMap", "groupRangeTemplate", "groupSingleTemplate", "cardNumberTemplate", "nextRibbon", "statusCompleted", "statusAvailable", "statusLocked", "statusInProgress", "actionReread", "actionExplore", "requirementTemplate", "readerSubtitleTemplate", "sectionsLabel", "sidebarTitle", "badgeObtained", "badgePending", "badgeInstructionTemplate", "viewBadge", "sectionsReadTemplate", "readingTemplate", "sectionRead", "markAndContinue", "continueReading", "seeSectionTemplate", "backToJournalAction"],
               "properties": {
                 "title": { "type": "string", "minLength": 1 },
                 "subtitle": { "type": "string", "minLength": 1 },
                 "progressTemplate": { "type": "string", "minLength": 1 },
                 "closePanel": { "type": "string", "minLength": 1 },
                 "backToMap": { "type": "string", "minLength": 1 },
-                "footerNote": { "type": "string", "minLength": 1 },
                 "groupRangeTemplate": { "type": "string", "minLength": 1 },
                 "groupSingleTemplate": { "type": "string", "minLength": 1 },
                 "cardNumberTemplate": { "type": "string", "minLength": 1 },
@@ -313,7 +312,6 @@
                 "actionReread": { "type": "string", "minLength": 1 },
                 "actionExplore": { "type": "string", "minLength": 1 },
                 "requirementTemplate": { "type": "string", "minLength": 1 },
-                "backToJournal": { "type": "string", "minLength": 1 },
                 "readerSubtitleTemplate": { "type": "string", "minLength": 1 },
                 "sectionsLabel": { "type": "string", "minLength": 1 },
                 "sidebarTitle": { "type": "string", "minLength": 1 },
